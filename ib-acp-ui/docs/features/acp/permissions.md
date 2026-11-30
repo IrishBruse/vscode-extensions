@@ -12,9 +12,12 @@ The dialog lists the options the agent provided.
 Pick an option to continue, or dismiss to cancel.
 Allow always is remembered for that tool kind for this chat.
 A later request of the same kind is approved without asking again.
-`ib-acp-ui.autoApproveWebFetchAndSearch` approves web fetch and web search without a dialog.
+`ib-acp-ui.autoApprovePermissions` approves tool permissions without a dialog when it is on.
+It is off by default and shows a warning in settings because tools can run without asking.
+Plan prompts, user questions, and similar dialogs still need your input.
+`ib-acp-ui.autoApproveWebFetchAndSearch` approves only web fetch and web search without a dialog.
 It is off until you turn it on.
-File search, grep, edits, and shell commands still ask.
+Other tools still ask unless auto-approve tool permissions is on.
 Requests that are already waiting for that kind are approved too.
 Allow once still asks every time.
 Resetting the chat or switching clients clears the remembered choice.
@@ -33,8 +36,10 @@ While a permission prompt is open, the composer is blocked so you cannot send an
 [resolveGrantedPendingRequests](../../../src/acp/session/acpSessionBridge.ts#L277-L291) applies Allow always or Reject always to other requests that are already waiting.
 [resolveToolCallKind](../../../src/acp/session/permissionMemory.ts#L15-L40) and [enrichPermissionRequest](../../../src/acp/session/permissionMemory.ts#L62-L76) fill a missing permission `toolCall.kind` from the live trace or the title before scoping a grant.
 [stickyPermissionOutcome](../../../src/acp/session/permissionMemory.ts#L135-L154) answers a later request when the chat already stored Allow always or Reject always for that tool kind.
+[readAutoApprovePermissions](../../../src/acp/config/autoApprovePermissionsSetting.ts#L6-L8) reads `ib-acp-ui.autoApprovePermissions`.
+[autoApprovePermissionOption](../../../src/acp/session/permissionAutoApprove.ts#L27-L36) picks Allow once for tool permissions and skips plan-like rows.
 [readAutoApproveWebFetchAndSearch](../../../src/acp/config/autoApproveWebToolsSetting.ts#L6-L8) reads `ib-acp-ui.autoApproveWebFetchAndSearch`.
-[createDefaultAcpSessionHostRuntime](../../../src/platform/vscode/defaultHostRuntime.ts#L10-L21) passes that read in as `autoApproveWebTools`.
+[createDefaultAcpSessionHostRuntime](../../../src/platform/vscode/defaultHostRuntime.ts#L10-L21) passes those reads in as `autoApprovePermissions` and `autoApproveWebTools`.
 [autoApproveWebToolOption](../../../src/acp/session/webToolPermission.ts#L59-L69) picks Allow once for a web fetch or web search, and leaves other tools alone.
 The grants are `permissionGrants` on the session document.
 Dispose cancels all pending waiters.

@@ -27,6 +27,7 @@ import { isImageFilePath } from "../../platform/imageFilePath";
 import { readWorkspaceImage } from "../../platform/readWorkspaceImage";
 import type { AcpRpcNdjsonSink } from "../ports/rpcNdjsonSink";
 import { LatestPromptTurn } from "./latestPromptTurn";
+import { autoApprovePermissionOption } from "./permissionAutoApprove";
 import { autoApproveWebToolOption } from "./webToolPermission";
 import { buildModelId, parseModelIdBracketParams } from "./modelVariantPicker";
 import {
@@ -77,6 +78,8 @@ export type AcpSessionHostRuntime = {
     hostTerminal: AcpHostTerminal;
     rpcNdjsonSink: AcpRpcNdjsonSink;
     getWorkspaceRoot: () => string | undefined;
+    /** When true, tool permissions are approved without a dialog (plans and user questions still ask). */
+    autoApprovePermissions?: () => boolean;
     /** When true, web fetch and web search permissions are approved without a dialog. */
     autoApproveWebTools?: () => boolean;
     /** MCP servers for `session/new` and `session/load`. Omit to send none. */
@@ -185,6 +188,17 @@ export class AcpSessionBridge {
         params: acp.RequestPermissionRequest,
     ): Promise<acp.RequestPermissionResponse> {
         const trackedKind = this.permissionTrackedKind(params.toolCall);
+        if (this.host.autoApprovePermissions?.() === true) {
+            const option = autoApprovePermissionOption(params);
+            if (option !== undefined) {
+                for (const msg of extensionMessagesForPermissionRequest("perm-auto", params)) {
+                    if (msg.type !== "permissionRequest") {
+                        this.postSessionOrChild(params.sessionId, msg);
+                    }
+                }
+                return { outcome: { outcome: "selected", optionId: option.optionId } };
+            }
+        }
         if (this.host.autoApproveWebTools?.() === true) {
             const option = autoApproveWebToolOption(params);
             if (option !== undefined) {

@@ -1,4 +1,5 @@
 import type * as acp from "@agentclientprotocol/sdk";
+import { pickAllowPermissionOption } from "./permissionOptionPick";
 
 function textField(value: unknown): string {
     return typeof value === "string" ? value.trim().toLowerCase() : "";
@@ -31,30 +32,6 @@ export function isWebFetchOrSearchTool(toolCall: acp.ToolCallUpdate): boolean {
     return /^fetch\b/.test(title);
 }
 
-function optionLooksLikeAllowOnce(option: acp.PermissionOption): boolean {
-    if (option.kind === "allow_once") {
-        return true;
-    }
-    const id = option.optionId.trim().toLowerCase();
-    const name = option.name.trim().toLowerCase();
-    const allow = id.includes("allow") || name.includes("allow");
-    const always = id.includes("always") || name.includes("always");
-    return allow && !always && !id.includes("reject") && !name.includes("reject");
-}
-
-function optionLooksLikeAllowAlways(option: acp.PermissionOption): boolean {
-    if (option.kind === "allow_always") {
-        return true;
-    }
-    const id = option.optionId.trim().toLowerCase();
-    const name = option.name.trim().toLowerCase();
-    return (
-        ((id.includes("allow") && id.includes("always")) || name === "allow always") &&
-        !id.includes("reject") &&
-        !name.includes("reject")
-    );
-}
-
 /** Allow option for an auto-approved web tool. Prefers Allow once. */
 export function autoApproveWebToolOption(
     request: acp.RequestPermissionRequest,
@@ -62,8 +39,5 @@ export function autoApproveWebToolOption(
     if (!isWebFetchOrSearchTool(request.toolCall)) {
         return undefined;
     }
-    return (
-        request.options.find(optionLooksLikeAllowOnce) ??
-        request.options.find(optionLooksLikeAllowAlways)
-    );
+    return pickAllowPermissionOption(request);
 }

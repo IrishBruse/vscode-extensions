@@ -1,4 +1,5 @@
 import { workspace } from "vscode";
+import { readAutoApprovePermissions } from "../../acp/config/autoApprovePermissionsSetting";
 import { readAutoApproveWebFetchAndSearch } from "../../acp/config/autoApproveWebToolsSetting";
 import { loadCursorMcpReport } from "../../acp/mcp/vscodeMcpServers";
 import type { AcpRpcNdjsonSink } from "../../acp/ports/rpcNdjsonSink";
@@ -16,6 +17,7 @@ export function createDefaultAcpSessionHostRuntime(
         hostTerminal: createVscodeAcpHostTerminal({ getWorkspaceRoot }),
         rpcNdjsonSink,
         getWorkspaceRoot,
+        autoApprovePermissions: readAutoApprovePermissions,
         autoApproveWebTools: readAutoApproveWebFetchAndSearch,
         loadMcpServers: (capabilities) => loadCursorMcpReport(capabilities),
     };
