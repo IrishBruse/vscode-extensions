@@ -201,9 +201,12 @@ A reconnect while the chat is open uses that same buffer.
 [settleOpenThoughts](../../../webview/acp-ui/src/chatReducer.ts#L581-L592) stops an open thought so Thinking does not keep counting after the agent is idle.
 [anchoredScrollTop](../../../webview/acp-ui/src/anchoredScroll.ts#L1-L15) keeps the same pixels in view if you have scrolled up.
 [virtualTraceWindow](../../../webview/acp-ui/src/components/acp/trace/TraceList/virtualTraceWindow.ts#L15-L52) chooses the rows near the scrollport once the list reaches 40 rows.
-[useVirtualTraceWindow](../../../webview/acp-ui/src/components/acp/trace/TraceList/useVirtualTraceWindow.ts#L53-L201) measures those rows and keeps the ones above and below as empty space.
+[useVirtualTraceWindow](../../../webview/acp-ui/src/components/acp/trace/TraceList/useVirtualTraceWindow.ts#L59-L307) measures those rows and keeps the ones above and below as empty space.
+The mounted slice stays in place while the viewport is still inside it, so the scrollbar does not jump on every pixel.
+While the panel is following the latest text, that slice moves to the tail so new rows stay on screen.
+[virtualWindowForRender](../../../webview/acp-ui/src/components/acp/trace/TraceList/virtualTraceWindow.ts#L117-L135) keeps the slice at the scroll position when you scroll up.
 [TraceList](../../../webview/acp-ui/src/components/acp/trace/TraceList/TraceList.tsx#L498-L541) mounts that slice.
-[agent-trace-follow-gap](../../../webview/acp-ui/src/AcpUiApp.css#L30-L33) is 10% of the transcript height, so follow-scroll stops above the composer.
+[agent-trace-follow-gap](../../../webview/acp-ui/src/AcpUiApp.css#L35-L38) is 10% of the transcript height, so follow-scroll stops above the composer.
 [visibleTraceTail](../../../webview/acp-ui/src/visibleTraceTail.ts#L12-L53) chooses the rows that fill the scrollport.
 The webview writes them to the session file `cache` when [visibleTraceCacheEpoch](../../../webview/acp-ui/src/chatReducer.ts) bumps at turn end, not on every stream update.
 [SessionHistoryLoader](../../../webview/acp-ui/src/components/acp/trace/SessionHistoryLoader/SessionHistoryLoader.tsx#L7-L26) fills the panel only when the cache is empty.

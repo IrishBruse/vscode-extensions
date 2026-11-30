@@ -16,6 +16,7 @@ export function SubagentFocus({
   showThoughts,
   expandAllToolOutputs,
   followBottom,
+  followBottomRef,
   historyCommit,
   traceScrollRef,
   onCollapseExpandAll,
@@ -36,6 +37,7 @@ export function SubagentFocus({
   showThoughts: boolean;
   expandAllToolOutputs: boolean;
   followBottom: boolean;
+  followBottomRef?: RefObject<boolean>;
   historyCommit: number;
   traceScrollRef: RefObject<HTMLElement | null>;
   onCollapseExpandAll?: () => void;
@@ -64,6 +66,7 @@ export function SubagentFocus({
         showThoughts={showThoughts}
         expandAllToolOutputs={expandAllToolOutputs}
         followBottom={followBottom}
+        {...(followBottomRef !== undefined ? { followBottomRef } : {})}
         historyCommit={historyCommit}
         traceScrollRef={traceScrollRef}
         onCollapseExpandAll={onCollapseExpandAll}

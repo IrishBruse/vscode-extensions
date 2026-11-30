@@ -1,12 +1,18 @@
-import { useLayoutEffect, useState, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
+  virtualTraceAnchorScrollTop,
   virtualTraceFallbackViewportPx,
+  virtualTraceOverscanPx,
+  virtualTraceTailHeight,
   virtualTraceTotalHeight,
   virtualTraceWindow,
+  virtualWindowForRender,
+  virtualWindowStillCovers,
   type VirtualTraceWindow,
 } from "./virtualTraceWindow";
 
 const pinnedSlackPx = 48;
+const retainSlackPx = Math.floor(virtualTraceOverscanPx / 3);
 
 function marginBoxHeight(node: HTMLElement): number {
   const style = getComputedStyle(node);
@@ -49,6 +55,7 @@ function heightFor(
 /**
  * Mounts only the trace rows near the scrollport once the list is long.
  * Short lists keep every row.
+ * The mounted slice stays put while the viewport is still inside it, so the scrollbar does not jump on every pixel.
  */
 export function useVirtualTraceWindow(args: {
   enabled: boolean;
@@ -57,22 +64,24 @@ export function useVirtualTraceWindow(args: {
   scrollRef: RefObject<HTMLElement | null>;
   historyCommit: number;
   followBottom: boolean;
+  /** Live follow flag. Scroll handling updates this before the next render. */
+  followBottomRef?: RefObject<boolean>;
 }): { containerRef: (node: HTMLDivElement | null) => void; window: VirtualTraceWindow | null } {
-  const { enabled, count, estimateAt, scrollRef, historyCommit, followBottom } = args;
+  const { enabled, count, estimateAt, scrollRef, historyCommit, followBottom, followBottomRef } = args;
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
-  const [measured, setMeasured] = useState<{
-    commit: number;
-    heights: ReadonlyMap<number, number>;
-  }>({ commit: historyCommit, heights: new Map() });
   const [window, setWindow] = useState<VirtualTraceWindow | null>(null);
-
-  let heights = measured.heights;
-  if (measured.commit !== historyCommit) {
-    heights = new Map();
-    setMeasured({ commit: historyCommit, heights });
+  const heightsRef = useRef(new Map<number, number>());
+  const commitRef = useRef(historyCommit);
+  const estimateAtRef = useRef(estimateAt);
+  const selfAdjustRef = useRef(false);
+  estimateAtRef.current = estimateAt;
+  if (commitRef.current !== historyCommit) {
+    commitRef.current = historyCommit;
+    heightsRef.current = new Map();
   }
 
-  const heightAt = (index: number): number => heightFor(index, heights, estimateAt);
+  const heightAt = (index: number): number =>
+    heightFor(index, heightsRef.current, estimateAtRef.current);
 
   useLayoutEffect(() => {
     if (!enabled || container === null) {
@@ -83,10 +92,15 @@ export function useVirtualTraceWindow(args: {
       return;
     }
 
-    const known = new Map(heights);
     let frame = 0;
-    const heightAtNow = (index: number): number => heightFor(index, known, estimateAt);
-    const publish = (): void => {
+    let measuring = false;
+    let pendingHeightsChanged = false;
+    const followingNow = (): boolean =>
+      followBottomRef !== undefined ? followBottomRef.current : followBottom;
+    const heightAtNow = (index: number): number =>
+      heightFor(index, heightsRef.current, estimateAtRef.current);
+
+    const publish = (heightsChanged: boolean): void => {
       const currentScroll = scrollRef.current;
       if (currentScroll === null) {
         return;
@@ -96,47 +110,73 @@ export function useVirtualTraceWindow(args: {
         return;
       }
       const total = virtualTraceTotalHeight(count, heightAtNow);
-      const pinned = scrollIsPinned(currentScroll);
-      const scrollTop = pinned
-        ? Math.max(0, total - viewport)
-        : localScrollTop(currentScroll, container);
+      const pinned = followingNow() || scrollIsPinned(currentScroll);
+      const scrollTop = virtualTraceAnchorScrollTop({
+        pinned,
+        totalHeight: total,
+        viewportHeight: viewport,
+        localScrollTop: localScrollTop(currentScroll, container),
+      });
       const next = virtualTraceWindow({
         count,
         heightAt: heightAtNow,
         scrollTop,
         viewportHeight: viewport,
       });
-      setWindow((current) => (current !== null && sameWindow(current, next) ? current : next));
+      setWindow((current) => {
+        if (
+          !pinned &&
+          !heightsChanged &&
+          current !== null &&
+          virtualWindowStillCovers({
+            window: current,
+            totalHeight: total,
+            tailHeight: virtualTraceTailHeight(count, current.end, heightAtNow),
+            scrollTop,
+            viewportHeight: viewport,
+            slackPx: retainSlackPx,
+          })
+        ) {
+          return current;
+        }
+        if (current !== null && sameWindow(current, next)) {
+          return current;
+        }
+        return next;
+      });
     };
-    const schedule = (): void => {
+
+    const schedule = (heightsChanged: boolean): void => {
+      pendingHeightsChanged = pendingHeightsChanged || heightsChanged;
       if (frame !== 0) {
         return;
       }
       frame = requestAnimationFrame(() => {
         frame = 0;
-        publish();
+        const nextHeightsChanged = pendingHeightsChanged;
+        pendingHeightsChanged = false;
+        publish(nextHeightsChanged);
       });
     };
 
-    const rowObserver = new ResizeObserver((entries) => {
+    const measureRows = (): boolean => {
       const currentScroll = scrollRef.current;
       if (currentScroll === null) {
-        return;
+        return false;
       }
-      const pinned = scrollIsPinned(currentScroll);
-      let deltaAbove = 0;
       const local = localScrollTop(currentScroll, container);
+      const pinned = followingNow() || scrollIsPinned(currentScroll);
+      let deltaAbove = 0;
       let changed = false;
-      for (const entry of entries) {
-        const node = entry.target;
-        if (!(node instanceof HTMLElement)) {
+      for (const child of container.children) {
+        if (!(child instanceof HTMLElement)) {
           continue;
         }
-        const index = Number(node.dataset.virtualIndex);
+        const index = Number(child.dataset.virtualIndex);
         if (!Number.isInteger(index)) {
           continue;
         }
-        const nextHeight = marginBoxHeight(node);
+        const nextHeight = marginBoxHeight(child);
         const previousHeight = heightAtNow(index);
         if (nextHeight === previousHeight) {
           continue;
@@ -145,57 +185,123 @@ export function useVirtualTraceWindow(args: {
         for (let cursor = 0; cursor < index; cursor++) {
           top += heightAtNow(cursor);
         }
-        known.set(index, nextHeight);
+        heightsRef.current.set(index, nextHeight);
         changed = true;
-        if (!pinned && top < local) {
+        if (!pinned && top + previousHeight <= local) {
           deltaAbove += nextHeight - previousHeight;
         }
       }
-      if (!changed) {
+      if (deltaAbove !== 0) {
+        selfAdjustRef.current = true;
+        currentScroll.dataset.traceScrollAdjust = "1";
+        currentScroll.scrollTop += deltaAbove;
+        delete currentScroll.dataset.traceScrollAdjust;
+        selfAdjustRef.current = false;
+      }
+      return changed;
+    };
+
+    const measureAndPublish = (): void => {
+      if (measuring) {
         return;
       }
-      setMeasured({ commit: historyCommit, heights: new Map(known) });
-      if (deltaAbove !== 0) {
-        currentScroll.scrollTop += deltaAbove;
-      }
-      publish();
-    });
+      measuring = true;
+      const changed = measureRows();
+      measuring = false;
+      publish(changed);
+    };
 
-    for (const child of container.children) {
-      if (child instanceof HTMLElement) {
-        rowObserver.observe(child);
+    const rowObserver = new ResizeObserver(() => {
+      measureAndPublish();
+    });
+    const observeChildren = (): void => {
+      rowObserver.disconnect();
+      for (const child of container.children) {
+        if (child instanceof HTMLElement) {
+          rowObserver.observe(child);
+        }
       }
-    }
-    const scrollObserver = new ResizeObserver(schedule);
+    };
+    observeChildren();
+    const childList = new MutationObserver(() => {
+      observeChildren();
+      measureAndPublish();
+    });
+    childList.observe(container, { childList: true });
+
+    const scrollObserver = new ResizeObserver(() => {
+      schedule(false);
+    });
     scrollObserver.observe(scroll);
-    scroll.addEventListener("scroll", schedule, { passive: true });
-    publish();
+    const onScroll = (): void => {
+      if (selfAdjustRef.current) {
+        return;
+      }
+      schedule(false);
+    };
+    scroll.addEventListener("scroll", onScroll, { passive: true });
+    measureAndPublish();
 
     return () => {
       if (frame !== 0) {
         cancelAnimationFrame(frame);
       }
       rowObserver.disconnect();
+      childList.disconnect();
       scrollObserver.disconnect();
-      scroll.removeEventListener("scroll", schedule);
+      scroll.removeEventListener("scroll", onScroll);
     };
-  }, [container, count, enabled, estimateAt, heights, historyCommit, scrollRef]);
+  }, [container, count, enabled, followBottom, followBottomRef, historyCommit, scrollRef]);
+
+  useLayoutEffect(() => {
+    if (!enabled) {
+      return;
+    }
+    const scroll = scrollRef.current;
+    if (scroll === null) {
+      return;
+    }
+    const follow = followBottomRef !== undefined ? followBottomRef.current : followBottom;
+    if (!follow) {
+      return;
+    }
+    const next = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
+    if (scroll.scrollTop === next) {
+      return;
+    }
+    scroll.dataset.traceScrollAdjust = "1";
+    scroll.scrollTop = next;
+    delete scroll.dataset.traceScrollAdjust;
+  }, [enabled, followBottom, followBottomRef, scrollRef, window]);
 
   if (!enabled) {
     return { containerRef: setContainer, window: null };
   }
-  if (window !== null && window.end <= count && measured.commit === historyCommit) {
-    return { containerRef: setContainer, window };
-  }
   const viewport = virtualTraceFallbackViewportPx;
   const total = virtualTraceTotalHeight(count, heightAt);
-  return {
-    containerRef: setContainer,
-    window: virtualTraceWindow({
-      count,
-      heightAt,
-      scrollTop: followBottom ? Math.max(0, total - viewport) : 0,
+  const followTailNow = followBottomRef !== undefined ? followBottomRef.current : followBottom;
+  const tailWindow = virtualTraceWindow({
+    count,
+    heightAt,
+    scrollTop: virtualTraceAnchorScrollTop({
+      pinned: followTailNow,
+      totalHeight: total,
       viewportHeight: viewport,
+      localScrollTop: 0,
     }),
-  };
+    viewportHeight: viewport,
+  });
+  if (window !== null && window.end <= count && commitRef.current === historyCommit) {
+    return {
+      containerRef: setContainer,
+      window: virtualWindowForRender({
+        followBottom: followTailNow,
+        window,
+        count,
+        tailHeight: virtualTraceTailHeight(count, window.end, heightAt),
+        tailWindow,
+      }),
+    };
+  }
+  return { containerRef: setContainer, window: tailWindow };
 }

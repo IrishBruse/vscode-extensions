@@ -95,6 +95,7 @@
 .trace-virtual-list {
   display: flex;
   flex-direction: column;
+  overflow-anchor: none;
 }
 
 .trace-activity-item {

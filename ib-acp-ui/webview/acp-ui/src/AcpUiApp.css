@@ -23,8 +23,13 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overflow-anchor: none;
   width: 100%;
   color: var(--acp-ui-text-primary);
+}
+
+.agent-trace * {
+  overflow-anchor: none;
 }
 
 .agent-trace-follow-gap {

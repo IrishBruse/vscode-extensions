@@ -5,6 +5,11 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+- **Add**: `ib-acp-ui.autoApprovePermissions` approves tool permissions without a dialog when it is on; plans and user questions still ask, and it is off by default.
+- **Add**: A webview crash shows an error panel with Try again, Reload webview, and technical details, and the same error is logged in the **ACP UI** output channel.
+- **Fix**: A long chat no longer crashes the webview from an infinite React update loop.
+- **Fix**: Scrolling a long chat no longer jitters the scrollbar.
+- **Fix**: A long chat stays at the latest text, and scrolling up still shows the earlier rows.
 - **Change**: Show full command and Show output share one button when they sit together.
 - **Change**: A long chat draws only the rows near the screen.
 - **Add**: Chat markdown renders Mermaid diagrams and GitHub note quotes such as `[!NOTE]`.

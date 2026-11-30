@@ -329,6 +329,7 @@ export const TraceList = memo(function TraceList({
   showThoughts,
   expandAllToolOutputs,
   followBottom,
+  followBottomRef,
   historyCommit,
   traceScrollRef,
   onCollapseExpandAll,
@@ -345,6 +346,8 @@ export const TraceList = memo(function TraceList({
   expandAllToolOutputs: boolean;
   /** True when the transcript is following the latest text. */
   followBottom: boolean;
+  /** Same flag as `followBottom`, updated on scroll before the next render. */
+  followBottomRef?: RefObject<boolean>;
   /** Changes when a saved transcript replaces the visible trace. */
   historyCommit: number;
   traceScrollRef: RefObject<HTMLElement | null>;
@@ -440,6 +443,7 @@ export const TraceList = memo(function TraceList({
     scrollRef: traceScrollRef,
     historyCommit,
     followBottom,
+    ...(followBottomRef !== undefined ? { followBottomRef } : {}),
   });
 
   const renderSegment = (

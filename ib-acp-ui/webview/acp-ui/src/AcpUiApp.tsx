@@ -152,6 +152,7 @@ export function AcpUiApp({
   const traceRef = useRef<HTMLElement | null>(null);
   const traceContentRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
+  const programmaticScrollRef = useRef(false);
   const scrollSnapshotRef = useRef({ scrollHeight: 0, scrollTop: 0 });
   const layoutHeldRef = useRef(false);
   const historyCommitSeenRef = useRef(state.historyCommit);
@@ -204,6 +205,15 @@ export function AcpUiApp({
     });
   }, []);
 
+  const assignScrollTop = useCallback((el: HTMLElement, top: number): void => {
+    const next = Math.max(0, Math.min(top, el.scrollHeight - el.clientHeight));
+    if (el.scrollTop === next) {
+      return;
+    }
+    programmaticScrollRef.current = true;
+    el.scrollTop = next;
+  }, []);
+
   const scrollTraceToBottomIfPinned = useCallback((): void => {
     if (suppressStickToBottomRef.current) {
       suppressStickToBottomRef.current = false;
@@ -211,9 +221,9 @@ export function AcpUiApp({
     }
     const el = traceRef.current;
     if (el !== null && stickToBottomRef.current && traceLayoutIsLive()) {
-      el.scrollTop = el.scrollHeight;
+      assignScrollTop(el, el.scrollHeight);
     }
-  }, [traceLayoutIsLive]);
+  }, [assignScrollTop, traceLayoutIsLive]);
 
   const restoreTraceScroll = useCallback((): void => {
     const el = traceRef.current;
@@ -226,22 +236,32 @@ export function AcpUiApp({
     }
     if (layoutHeldRef.current) {
       layoutHeldRef.current = false;
-      el.scrollTop = stickToBottomRef.current
-        ? el.scrollHeight
-        : scrollSnapshotRef.current.scrollTop;
+      assignScrollTop(
+        el,
+        stickToBottomRef.current ? el.scrollHeight : scrollSnapshotRef.current.scrollTop,
+      );
       return;
     }
     scrollTraceToBottomIfPinned();
-  }, [scrollTraceToBottomIfPinned, traceLayoutIsLive]);
+  }, [assignScrollTop, scrollTraceToBottomIfPinned, traceLayoutIsLive]);
 
   const onTraceScroll = useCallback((): void => {
     const el = traceRef.current;
     if (el === null || !traceLayoutIsLive()) {
       return;
     }
+    const adjusting = el.dataset.traceScrollAdjust === "1";
+    const programmatic = programmaticScrollRef.current;
+    if (adjusting) {
+      delete el.dataset.traceScrollAdjust;
+    } else if (programmatic) {
+      programmaticScrollRef.current = false;
+    }
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     const pinned = distanceFromBottom <= 48;
-    stickToBottomRef.current = pinned;
+    if (!adjusting && !programmatic) {
+      stickToBottomRef.current = pinned;
+    }
     scrollSnapshotRef.current = { scrollHeight: el.scrollHeight, scrollTop: el.scrollTop };
     const showEarlier = el.scrollTop <= 48 && !pinned;
     if (showEarlier !== earlierOverlayRef.current) {
@@ -291,25 +311,25 @@ export function AcpUiApp({
     openAgentSeenRef.current = openAgentKey;
     if (opened) {
       stickToBottomRef.current = true;
-      el.scrollTop = el.scrollHeight;
+      assignScrollTop(el, el.scrollHeight);
     } else if (swapped) {
       const previous = scrollSnapshotRef.current;
       if (stickToBottomRef.current) {
-        el.scrollTop = el.scrollHeight;
+        assignScrollTop(el, el.scrollHeight);
       } else {
         suppressStickToBottomRef.current = true;
-        el.scrollTop = anchoredScrollTop({
+        assignScrollTop(el, anchoredScrollTop({
           stickToBottom: false,
           previousScrollHeight: previous.scrollHeight,
           previousScrollTop: previous.scrollTop,
           nextScrollHeight: el.scrollHeight,
-        });
+        }));
       }
     } else {
       scrollTraceToBottomIfPinned();
     }
     scrollSnapshotRef.current = { scrollHeight: el.scrollHeight, scrollTop: el.scrollTop };
-  }, [state.trace, state.subagentActivity, state.historyCommit, openAgentKey, scrollTraceToBottomIfPinned, traceLayoutIsLive]);
+  }, [assignScrollTop, state.trace, state.subagentActivity, state.historyCommit, openAgentKey, scrollTraceToBottomIfPinned, traceLayoutIsLive]);
 
   useLayoutEffect(() => {
     const root = document.getElementById("root");
@@ -712,6 +732,7 @@ export function AcpUiApp({
                 showThoughts={showThinkingBlocks}
                 expandAllToolOutputs={expandAllToolOutputs}
                 followBottom={stickToBottomRef.current}
+                followBottomRef={stickToBottomRef}
                 historyCommit={state.historyCommit}
                 traceScrollRef={traceRef}
                 onCollapseExpandAll={onCollapseExpandAll}
@@ -734,6 +755,7 @@ export function AcpUiApp({
                 showThoughts={showThinkingBlocks}
                 expandAllToolOutputs={expandAllToolOutputs}
                 followBottom={stickToBottomRef.current}
+                followBottomRef={stickToBottomRef}
                 historyCommit={state.historyCommit}
                 traceScrollRef={traceRef}
                 onCollapseExpandAll={onCollapseExpandAll}
@@ -755,6 +777,7 @@ export function AcpUiApp({
                 showThoughts={showThinkingBlocks}
                 expandAllToolOutputs={expandAllToolOutputs}
                 followBottom={stickToBottomRef.current}
+                followBottomRef={stickToBottomRef}
                 historyCommit={state.historyCommit}
                 traceScrollRef={traceRef}
                 onOpenWorkspacePath={postOpenWorkspacePath}
