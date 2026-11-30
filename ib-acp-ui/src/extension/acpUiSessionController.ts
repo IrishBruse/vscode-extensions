@@ -35,6 +35,7 @@ import type {
     ExtensionToWebviewMessage,
 } from "../protocol/extensionHostMessages";
 import { tryParseWebviewMessage } from "../protocol/extensionHostMessages";
+import { getAcpUiExtensionActivation } from "./extensionServices";
 import { liveClockIntervalMs } from "../protocol/liveClock";
 import { setActiveAgentName } from "./acpUiActiveAgent";
 import { openOrRevealAcpUiEditor } from "./acpUiPanel";
@@ -677,6 +678,15 @@ export class AcpUiSessionController {
                 this.startLiveClock();
             } else {
                 this.stopLiveClock();
+            }
+            return;
+        }
+
+        if (parsed.type === "webviewError") {
+            const { outputChannel } = getAcpUiExtensionActivation();
+            outputChannel.appendLine(`[webview ${parsed.source}] ${parsed.message}`);
+            if (parsed.stack !== undefined) {
+                outputChannel.appendLine(parsed.stack);
             }
             return;
         }

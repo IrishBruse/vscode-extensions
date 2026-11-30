@@ -7,7 +7,8 @@ import "./boot.css";
 import type { ChatState, ExtensionMessageAfterInit, InitPayload } from "./chatReducer";
 import { createVsCodeAcpUiHost } from "./host";
 import { bindLiveClockTransport, publishHostClock } from "./liveClock";
-import type { ChatView } from "./ui";
+import type { ChatView, WebviewErrorReport } from "./ui";
+import { formatUnknownError } from "./webviewFatalError/formatUnknownError";
 
 function isInitPayload(message: ExtensionToWebviewMessage): message is InitPayload {
   return message.type === "init";
@@ -38,7 +39,62 @@ let initReceived = false;
 let pendingInit: InitPayload | null = null;
 let pendingHistory: AcpUiHistoryReplayEvent[] | undefined;
 let pendingSessionHistoryLoading = false;
+let fatalErrorVisible = false;
 const pendingExtensionMessages: ExtensionMessageAfterInit[] = [];
+
+function reportWebviewError(report: WebviewErrorReport): void {
+  host.post({
+    type: "webviewError",
+    message: report.message,
+    source: report.source,
+    ...(report.stack !== undefined ? { stack: report.stack } : {}),
+  });
+}
+
+async function showFatalWebviewError(
+  error: unknown,
+  source: WebviewErrorReport["source"],
+  title?: string,
+): Promise<void> {
+  const formatted = formatUnknownError(error);
+  reportWebviewError({
+    message: formatted.message,
+    ...(formatted.stack !== undefined ? { stack: formatted.stack } : {}),
+    source,
+  });
+  console.error(error);
+  fatalErrorVisible = true;
+  view = null;
+  mountPromise = null;
+  const { showWebviewFatalError } = await import("./webviewFatalError/showWebviewFatalError");
+  showWebviewFatalError(mount as HTMLElement, {
+    error,
+    ...(title !== undefined ? { title } : {}),
+    onTryAgain: () => {
+      fatalErrorVisible = false;
+      showBootUi();
+      if (pendingInit !== null) {
+        tryMountView();
+      }
+    },
+  });
+}
+
+function showBootUi(): void {
+  mount!.replaceChildren();
+  mount!.classList.add("root", "agent-root");
+  if (mount!.querySelector(".acp-ui-boot") === null) {
+    const bootLine = document.createElement("div");
+    bootLine.className = "acp-ui-boot";
+    const bootSpinner = document.createElement("div");
+    bootSpinner.className = "acp-ui-boot__spinner";
+    bootSpinner.setAttribute("aria-hidden", "true");
+    const bootText = document.createElement("span");
+    bootText.textContent = "Connecting...";
+    bootLine.append(bootSpinner, bootText);
+    mount!.appendChild(bootLine);
+  }
+}
 
 function flushPendingExtensionMessages(): void {
   if (view === null) {
@@ -70,7 +126,7 @@ function tryMountView(): void {
   mountPromise = mountView().catch((error: unknown) => {
     mountPromise = null;
     initReceived = false;
-    console.error(error);
+    void showFatalWebviewError(error, "boot", "Chat UI failed to start");
   });
 }
 
@@ -167,6 +223,9 @@ async function mountView(): Promise<void> {
         ...(payload.name !== undefined ? { name: payload.name } : {}),
       });
     },
+    (report) => {
+      reportWebviewError(report);
+    },
   );
   flushPendingExtensionMessages();
 }
@@ -217,3 +276,29 @@ const initRetryTimer = window.setTimeout(() => {
     host.post({ type: "ready" });
   }
 }, 750);
+
+const resizeObserverNoise = new Set([
+  "ResizeObserver loop completed with undelivered notifications.",
+  "ResizeObserver loop limit exceeded",
+]);
+
+window.addEventListener("error", (event) => {
+  if (fatalErrorVisible) {
+    return;
+  }
+  if (resizeObserverNoise.has(event.message)) {
+    return;
+  }
+  const cause = event.error ?? event.message;
+  if (cause === undefined || (typeof cause === "string" && cause.trim().length === 0)) {
+    return;
+  }
+  void showFatalWebviewError(cause, "unhandled");
+});
+
+window.addEventListener("unhandledrejection", (event) => {
+  if (fatalErrorVisible) {
+    return;
+  }
+  void showFatalWebviewError(event.reason, "unhandled");
+});

@@ -75,6 +75,25 @@ describe("tryParseWebviewMessage", () => {
         expect(tryParseWebviewMessage({ type: "liveClock", active: "yes" })).toBeNull();
     });
 
+    it("parses a webview error report", () => {
+        expect(
+            tryParseWebviewMessage({
+                type: "webviewError",
+                source: "render",
+                message: "Maximum update depth exceeded",
+                stack: "Error: Maximum update depth exceeded",
+            }),
+        ).toEqual({
+            type: "webviewError",
+            source: "render",
+            message: "Maximum update depth exceeded",
+            stack: "Error: Maximum update depth exceeded",
+        });
+        expect(
+            tryParseWebviewMessage({ type: "webviewError", source: "boot", message: " " }),
+        ).toBeNull();
+    });
+
     it("parses a visible-trace save with thought durations", () => {
         expect(
             tryParseWebviewMessage({

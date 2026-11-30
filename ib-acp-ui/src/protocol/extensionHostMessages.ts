@@ -156,7 +156,14 @@ export type WebviewToExtensionMessage =
           animate: boolean;
       }
     /** Ask the host to send `clock` ticks while a tenth-of-a-second timer is visible. */
-    | { type: "liveClock"; active: boolean };
+    | { type: "liveClock"; active: boolean }
+    /** Report a webview crash or uncaught error for the ACP UI output channel. */
+    | {
+          type: "webviewError";
+          message: string;
+          source: "render" | "boot" | "unhandled";
+          stack?: string;
+      };
 
 /**
  * Messages sent from the extension host to a webview (or other UI host).
@@ -638,6 +645,21 @@ export function tryParseWebviewMessage(raw: unknown): WebviewToExtensionMessage 
     }
     if (messageType === "liveClock" && typeof record.active === "boolean") {
         return { type: "liveClock", active: record.active };
+    }
+    if (
+        messageType === "webviewError" &&
+        typeof record.message === "string" &&
+        record.message.trim().length > 0 &&
+        (record.source === "render" || record.source === "boot" || record.source === "unhandled")
+    ) {
+        const stack =
+            typeof record.stack === "string" && record.stack.length > 0 ? record.stack : undefined;
+        return {
+            type: "webviewError",
+            message: record.message.trim(),
+            source: record.source,
+            ...(stack !== undefined ? { stack } : {}),
+        };
     }
     if (messageType === "tabActivity") {
         if (record.indicator !== null && !isAgentTabIndicator(record.indicator)) {

@@ -1,11 +1,19 @@
-import type { RefObject } from "react";
+import { useState, type ReactElement, type RefObject } from "react";
 import type { AgentTabIndicator } from "../../../src/protocol/agentTabTitle";
 import type { AcpUiPromptImage, WorkspacePathOpenTarget } from "../../../src/protocol/extensionHostMessages";
 import { createRoot } from "react-dom/client";
 import type { ChatState, ExtensionMessageAfterInit, InitPayload, TraceItem } from "./chatReducer";
 import { AcpUiApp } from "./AcpUiApp";
+import { AcpUiErrorBoundary } from "./webviewFatalError/AcpUiErrorBoundary";
+import { formatUnknownError } from "./webviewFatalError/formatUnknownError";
 
 export type { ExtensionMessageAfterInit, InitPayload } from "./chatReducer";
+
+export type WebviewErrorReport = {
+  message: string;
+  stack?: string;
+  source: "render" | "boot" | "unhandled";
+};
 
 export type ChatView = {
   handleMessage(message: ExtensionMessageAfterInit): void;
@@ -64,6 +72,7 @@ export function mountChatView(
   ) => void,
   postTabActivity?: (indicator: AgentTabIndicator | null, animate: boolean) => void,
   postOpenPlan?: (payload: { requestId: string; name?: string; plan: string }) => void,
+  onWebviewError?: (report: WebviewErrorReport) => void,
 ): ChatView {
   root.replaceChildren();
   root.className = "root agent-root";
@@ -81,34 +90,56 @@ export function mountChatView(
     }
     pendingExtensionMessages.length = 0;
   };
+
+  function ChatRoot(): ReactElement {
+    const [recoverSeed, setRecoverSeed] = useState(0);
+    return (
+      <AcpUiErrorBoundary
+        key={recoverSeed}
+        onRecover={() => {
+          setRecoverSeed((seed) => seed + 1);
+        }}
+        onError={(error, info) => {
+          const formatted = formatUnknownError(error);
+          onWebviewError?.({
+            message: formatted.message,
+            ...(formatted.stack !== undefined ? { stack: formatted.stack } : {}),
+            source: "render",
+          });
+          console.error(error, info.componentStack);
+        }}
+      >
+        <AcpUiApp
+          init={init}
+          initialChatState={initialChatState}
+          postSend={postSend}
+          postCancel={postCancel}
+          postRenameSession={postRenameSession}
+          postResetSession={postResetSession}
+          postSetSessionModel={postSetSessionModel}
+          postSetSessionConfigOption={postSetSessionConfigOption}
+          postSaveHistory={postSaveHistory}
+          postSaveVisibleTrace={postSaveVisibleTrace}
+          postTabActivity={postTabActivity}
+          postOpenNewChat={postOpenNewChat}
+          postSetSessionAgent={postSetSessionAgent}
+          postOpenSession={postOpenSession}
+          postDismissRecent={postDismissRecent}
+          postOpenWorkspacePath={postOpenWorkspacePath}
+          postOpenExternalUrl={postOpenExternalUrl}
+          postPermissionResponse={postPermissionResponse}
+          postCursorAskQuestionResponse={postCursorAskQuestionResponse}
+          postCursorCreatePlanResponse={postCursorCreatePlanResponse}
+          postOpenPlan={postOpenPlan}
+          extensionDispatchRef={extensionDispatchRef}
+          onExtensionDispatchReady={flushPendingExtensionMessages}
+        />
+      </AcpUiErrorBoundary>
+    );
+  }
+
   const reactRoot = createRoot(root);
-  reactRoot.render(
-    <AcpUiApp
-      init={init}
-      initialChatState={initialChatState}
-      postSend={postSend}
-      postCancel={postCancel}
-      postRenameSession={postRenameSession}
-      postResetSession={postResetSession}
-      postSetSessionModel={postSetSessionModel}
-      postSetSessionConfigOption={postSetSessionConfigOption}
-      postSaveHistory={postSaveHistory}
-      postSaveVisibleTrace={postSaveVisibleTrace}
-      postTabActivity={postTabActivity}
-      postOpenNewChat={postOpenNewChat}
-      postSetSessionAgent={postSetSessionAgent}
-      postOpenSession={postOpenSession}
-      postDismissRecent={postDismissRecent}
-      postOpenWorkspacePath={postOpenWorkspacePath}
-      postOpenExternalUrl={postOpenExternalUrl}
-      postPermissionResponse={postPermissionResponse}
-      postCursorAskQuestionResponse={postCursorAskQuestionResponse}
-      postCursorCreatePlanResponse={postCursorCreatePlanResponse}
-      postOpenPlan={postOpenPlan}
-      extensionDispatchRef={extensionDispatchRef}
-      onExtensionDispatchReady={flushPendingExtensionMessages}
-    />,
-  );
+  reactRoot.render(<ChatRoot />);
   return {
     handleMessage(message: ExtensionMessageAfterInit): void {
       const dispatch = extensionDispatchRef.current;
