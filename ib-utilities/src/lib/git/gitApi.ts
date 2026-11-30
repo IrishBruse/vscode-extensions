@@ -73,8 +73,8 @@ export interface API {
     readonly state: APIState;
     readonly onDidChangeState: Event<void>;
     readonly repositories: Repository[];
-    readonly onDidOpenRepository: Event<{ repository: Repository }>;
-    readonly onDidCloseRepository: Event<{ repository: Repository }>;
+    readonly onDidOpenRepository: Event<Repository>;
+    readonly onDidCloseRepository: Event<Repository>;
     getRepository(uri: Uri): Repository | null;
     toGitUri(uri: Uri, ref: string): Uri;
 }

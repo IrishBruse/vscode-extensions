@@ -5,6 +5,7 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+- **Fix**: Git Helpers no longer throws when the Git extension opens a repository.
 - **Change**: The Localhost panel lists every listening port and shows the process, the address, and the page title.
 
 ## 0.31.0

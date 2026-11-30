@@ -56,4 +56,32 @@ describe("wireGitRepositories", () => {
         expect(repo.ui.onDidChange).toHaveBeenCalledTimes(1);
         expect(onChange).toHaveBeenCalledTimes(2);
     });
+
+    it("tracks repositories opened after initialization", () => {
+        const onChange = vi.fn();
+        const repo = mockRepo();
+        let onOpenRepository: ((repository: Repository) => void) | undefined;
+        const api: API = {
+            state: "initialized",
+            repositories: [],
+            onDidChangeState: vi.fn().mockReturnValue({ dispose: vi.fn() }),
+            onDidOpenRepository: vi.fn((handler: (repository: Repository) => void) => {
+                onOpenRepository = handler;
+                return { dispose: vi.fn() };
+            }),
+            onDidCloseRepository: vi.fn().mockReturnValue({ dispose: vi.fn() }),
+            getRepository: vi.fn().mockReturnValue(null),
+            toGitUri: vi.fn(),
+        };
+
+        vi.mocked(getGitApi).mockReturnValue(api);
+        wireGitRepositories(mockContext() as never, { onChange });
+        expect(onChange).toHaveBeenCalledTimes(1);
+
+        onOpenRepository?.(repo);
+
+        expect(repo.state.onDidChange).toHaveBeenCalledTimes(1);
+        expect(repo.ui.onDidChange).toHaveBeenCalledTimes(1);
+        expect(onChange).toHaveBeenCalledTimes(2);
+    });
 });

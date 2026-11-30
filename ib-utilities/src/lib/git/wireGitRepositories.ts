@@ -13,7 +13,10 @@ export function wireGitRepositories(
 ): void {
     const tracked = new WeakSet<Repository>();
 
-    const trackRepository = (repository: Repository): void => {
+    const trackRepository = (repository: Repository | undefined | null): void => {
+        if (repository === undefined || repository === null || typeof repository !== "object") {
+            return;
+        }
         if (tracked.has(repository)) {
             return;
         }
@@ -37,8 +40,8 @@ export function wireGitRepositories(
     const wireApi = (api: API): void => {
         context.subscriptions.push(api.onDidChangeState(() => syncRepositories(api)));
         context.subscriptions.push(
-            api.onDidOpenRepository((event) => {
-                trackRepository(event.repository);
+            api.onDidOpenRepository((repository) => {
+                trackRepository(repository);
                 options.onChange();
             }),
         );
