@@ -2,7 +2,7 @@
 import { execSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { findExtension, getRepoRoot, listExtensions, readJson } from "./extensions.mjs";
+import { findExtension, getRepoRoot, listInstallableExtensions, readJson } from "./extensions.mjs";
 import { select } from "./ui.mjs";
 
 const repoRoot = getRepoRoot();
@@ -70,7 +70,7 @@ function resolveCli(preferred) {
 
 async function resolveExtensions({ packageName, all }) {
     if (all) {
-        const extensions = listExtensions();
+        const extensions = listInstallableExtensions();
         if (extensions.length === 0) {
             throw new Error("No installable extensions found");
         }
@@ -85,7 +85,7 @@ async function resolveExtensions({ packageName, all }) {
         return [extension];
     }
 
-    const extensions = listExtensions();
+    const extensions = listInstallableExtensions();
     if (extensions.length === 0) {
         throw new Error("No installable extensions found");
     }
@@ -110,12 +110,38 @@ function run(command, cwd = repoRoot) {
     execSync(command, { cwd, stdio: "inherit" });
 }
 
+function packageExtension(extension) {
+    if (extension.submodule && extension.name === "agent-canvas") {
+        const submoduleRoot = join(repoRoot, "agent-canvas");
+        if (!existsSync(submoduleRoot)) {
+            throw new Error(
+                "agent-canvas submodule is missing. Run: git submodule update --init agent-canvas",
+            );
+        }
+        run(`go build -o editors/vscode/bin/agent-canvas ./cmd/agent-canvas`, submoduleRoot);
+        const tsc = join(repoRoot, "node_modules/typescript/bin/tsc");
+        const typeRoots = join(repoRoot, "node_modules/@types");
+        run(
+            `node ${JSON.stringify(tsc)} -p . --types node --typeRoots ${JSON.stringify(typeRoots)}`,
+            extension.dir,
+        );
+        const vsce = join(repoRoot, "node_modules/.bin/vsce");
+        run(
+            `${JSON.stringify(vsce)} package --allow-missing-repository --no-dependencies`,
+            extension.dir,
+        );
+        return;
+    }
+
+    run(`npm run package:vsix -w ${extension.name}`);
+}
+
 function installExtension(extension, { cli, skipPackage }) {
     const pkg = readJson(extension.packageJsonPath);
     const vsixPath = join(extension.dir, `${pkg.name}-${pkg.version}.vsix`);
 
     if (!skipPackage) {
-        run(`npm run package:vsix -w ${extension.name}`);
+        packageExtension(extension);
     }
 
     if (!existsSync(vsixPath)) {

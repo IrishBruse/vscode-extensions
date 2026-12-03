@@ -21,6 +21,7 @@
         "package:vsix": "npm run package:vsix --workspaces --if-present",
         "install": "node dev/install-local.mjs",
         "install:acp-ui": "node dev/install-local.mjs --package ib-acp-ui",
+        "install:agent-canvas": "node dev/install-local.mjs --package agent-canvas",
         "install:all": "node dev/install-local.mjs --all",
         "release": "node dev/release.mjs"
     },
