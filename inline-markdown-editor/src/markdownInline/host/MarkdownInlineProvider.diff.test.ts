@@ -16,6 +16,7 @@ const mutableWorkspace = workspace as unknown as {
 function bootFrom(html: string): {
     readonly: boolean;
     content: string;
+    listItemGap?: boolean;
     diff?: { kind: string; removedBlocks: { text: string }[]; lines: number[] };
 } {
     const match = /id="inline-md-state" content="([^"]*)"/.exec(html);
@@ -25,6 +26,7 @@ function bootFrom(html: string): {
     return JSON.parse(decodeURIComponent(match[1])) as {
         readonly: boolean;
         content: string;
+        listItemGap?: boolean;
         diff?: { kind: string; removedBlocks: { text: string }[]; lines: number[] };
     };
 }
@@ -82,6 +84,7 @@ describe("MarkdownInlineProvider diff views", () => {
 
         const boot = bootFrom(modifiedPanel.html[0] ?? "");
         expect(boot.readonly).toBe(false);
+        expect(boot.listItemGap).toBe(true);
         expect(boot.content).toContain("Keep");
         expect(boot.diff?.removedBlocks.map((block) => block.text)).toEqual(["Gone"]);
         expect(commands.executeCommand).not.toHaveBeenCalled();

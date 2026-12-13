@@ -22,6 +22,7 @@ import {
     getMarkdownInlineEditorColors,
     markdownInlineEditorColorsCssVars,
 } from "./markdownInlineEditorColors";
+import { listItemGapEnabled } from "./listItemGap";
 import {
     paintForModified,
     paintForOriginal,
@@ -79,6 +80,7 @@ interface EditorBoot {
     readonly readOnly: boolean;
     readonly scrollSync: boolean;
     readonly contentComplete: boolean;
+    readonly listItemGap: boolean;
     readonly diff?: DiffPaint;
 }
 
@@ -102,6 +104,7 @@ function getEditorHtml(
             readonly: boot.readOnly,
             scrollSync: boot.scrollSync,
             contentComplete: boot.contentComplete,
+            listItemGap: boot.listItemGap,
             diff: boot.diff,
             documentUrl: baseUri.toString(),
             skillFrontMatter: isSkillMarkdownPath(documentUri.path),
@@ -356,6 +359,7 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                     readOnly: options.readOnly,
                     scrollSync: options.scrollSync,
                     contentComplete: !htmlContentIsPrefix,
+                    listItemGap: listItemGapEnabled(),
                     diff: options.diff?.(),
                 },
             );
@@ -391,6 +395,15 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                       }),
                   ]
                 : []),
+            workspace.onDidChangeConfiguration((event) => {
+                if (!event.affectsConfiguration("markdownInlineEditor.listItemGap")) {
+                    return;
+                }
+                void editorWebview.postMessage({
+                    type: "listItemGap",
+                    enabled: listItemGapEnabled(),
+                });
+            }),
             editorWebview.webview.onDidReceiveMessage(async (message) => {
                 if (
                     !message ||

@@ -18,6 +18,7 @@ interface BootState {
     skillFrontMatter?: boolean;
     scrollSync?: boolean;
     contentComplete?: boolean;
+    listItemGap?: boolean;
     diff?: DiffPaint;
 }
 
@@ -77,7 +78,10 @@ function readBootState(): BootState {
     if (!isBootState(parsed)) {
         throw new Error("Invalid inline markdown state");
     }
-    return parsed;
+    return {
+        ...parsed,
+        listItemGap: parsed.listItemGap !== false,
+    };
 }
 
 function readMessageSecret(): string {
@@ -102,6 +106,7 @@ const editor = mountInlineEditor(parent, {
     contentPending: boot.contentComplete === false,
     readOnly: boot.readonly,
     skillFrontMatter: boot.skillFrontMatter === true,
+    listItemGap: boot.listItemGap !== false,
     onEdit(edit) {
         vscode.postMessage({
             type: "edit",
@@ -184,5 +189,8 @@ window.addEventListener("message", (event: MessageEvent) => {
     }
     if (record.type === "reveal" && typeof record.line === "number") {
         editor.revealLine(record.line);
+    }
+    if (record.type === "listItemGap" && typeof record.enabled === "boolean") {
+        editor.setListItemGap(record.enabled);
     }
 });

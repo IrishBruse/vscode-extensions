@@ -96,6 +96,7 @@ Under **Inline Markdown Editor**:
 - `markdownInlineEditor.colors.heading1` … `heading6` — preview colors for each heading level.
 - `markdownInlineEditor.colors.inlineCode` — color for inline code text.
 - `markdownInlineEditor.colors.inlineCodeBackground` — background for inline code.
+- `markdownInlineEditor.listItemGap` — space after each list item. On by default.
 
 ## Tips
 

@@ -545,6 +545,7 @@ export class InlinePresentation {
         private readonly documentUrl: string,
         private readonly handlers: InlinePresentationHandlers,
         private readonly skillFrontMatter: boolean,
+        private listItemGap: boolean,
     ) {
         this.decorations = editor.createDecorationsCollection();
         const controller = editor.getContribution("editor.contrib.findController") as {
@@ -1140,7 +1141,10 @@ export class InlinePresentation {
         const lineModel = monacoLineModel(model);
         const variableLines = model.getLineCount() <= fullPaintLineLimit;
         const listStarts = listItemStartLines(lineModel, visibleScopes, tabSize, lineSpan);
-        const gapLines = variableLines ? listItemGapAfterLines(lineModel, listStarts, tabSize) : [];
+        const gapLines =
+            this.listItemGap && variableLines
+                ? listItemGapAfterLines(lineModel, listStarts, tabSize)
+                : [];
         zones.push(...this.listGapZones(gapLines));
         for (const start of listStarts) {
             const indentColumns = listWrapIndentColumns(start);
@@ -1800,6 +1804,14 @@ export class InlinePresentation {
                 piece.style.width = box.styleWidth;
             }
         });
+    }
+
+    setListItemGap(enabled: boolean): void {
+        if (this.listItemGap === enabled) {
+            return;
+        }
+        this.listItemGap = enabled;
+        this.update();
     }
 
     private listGapZones(lineNumbers: readonly number[]): ZoneRecord[] {

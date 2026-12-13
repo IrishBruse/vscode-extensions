@@ -95,6 +95,11 @@
                     "type": "string",
                     "default": "#21252bA0",
                     "description": "CSS color for inline code preview background."
+                },
+                "markdownInlineEditor.listItemGap": {
+                    "type": "boolean",
+                    "default": true,
+                    "description": "Show space after each list item."
                 }
             }
         },

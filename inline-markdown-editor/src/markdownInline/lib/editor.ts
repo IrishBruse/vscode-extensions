@@ -26,6 +26,7 @@ export interface MountInlineEditorOptions {
     contentPending?: boolean;
     readOnly?: boolean;
     skillFrontMatter?: boolean;
+    listItemGap?: boolean;
     onEdit?: (edit: InlineEdit) => void;
     onHistory?: (command: "undo" | "redo") => void;
     onLink?: (href: string) => void;
@@ -45,6 +46,7 @@ export interface InlineEditorHandle {
     setCursor(offset: number): void;
     select(from: number, to: number): void;
     setDiff(diff: DiffPaint | undefined): void;
+    setListItemGap(enabled: boolean): void;
     revealLine(line: number): void;
 }
 
@@ -258,6 +260,7 @@ export function mountInlineEditor(
             },
         },
         options.skillFrontMatter === true,
+        options.listItemGap !== false,
     );
     const mermaidLens = bindMermaidCodeLens(model, (openLine) => {
         options.onOpenMermaidPreview?.(openLine);
@@ -1108,6 +1111,9 @@ export function mountInlineEditor(
             editor.setSelection(monaco.Selection.fromPositions(start, end));
         },
         setDiff,
+        setListItemGap(enabled: boolean) {
+            presentation.setListItemGap(enabled);
+        },
         revealLine,
     };
 }
