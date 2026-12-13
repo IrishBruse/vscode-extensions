@@ -1,7 +1,7 @@
 import type { Scope, TextRange } from "../../document/types";
 import { orderedListPrefix } from "./number/raw";
 
-export const LIST_ITEM_GAP_PX = 4;
+export const LIST_ITEM_GAP_PX = 10;
 export const listGapAfterClass = "inline-md-list-gap-after";
 
 export function listMarkerIndentColumns(

@@ -18,10 +18,10 @@ import {
     headingSelectionPadPx,
 } from "./headingLayout";
 import {
+    LIST_ITEM_GAP_PX,
     listGapAfterClass,
     listItemGapAfterLines,
     listItemStartLines,
-    listLineHeightMultiplier,
     listMarkerHangClass,
     listMarkerHangColumns,
     listMarkerIsTask,
@@ -523,6 +523,7 @@ export class InlinePresentation {
     private readonly hits = new Map<string, TaskWidget>();
     private zones: ZoneRecord[] = [];
     private zoneKey = "";
+    private readonly listGapNodes = new Map<number, HTMLElement>();
     private selectionListener: monaco.IDisposable | undefined;
     private selectionFrame = 0;
     private frontMatter: FrontMatterSpan | undefined;
@@ -1024,7 +1025,6 @@ export class InlinePresentation {
             }
         }
 
-        const lineHeight = this.editor.getOption(monaco.editor.EditorOption.lineHeight);
         const listRoot = this.editor.getDomNode()?.closest(".inline-md-root");
         if (listRoot instanceof HTMLElement) {
             applyHeadingFontScales(listRoot);
@@ -1143,29 +1143,10 @@ export class InlinePresentation {
 
         const tabSize = model.getOptions().tabSize;
         const lineModel = monacoLineModel(model);
-        const listLineHeight = listLineHeightMultiplier(lineHeight);
         const variableLines = model.getLineCount() <= fullPaintLineLimit;
         const listStarts = listItemStartLines(lineModel, visibleScopes, tabSize, lineSpan);
-        for (const lineNumber of listItemGapAfterLines(lineModel, listStarts, tabSize)) {
-            decorations.push({
-                range: new monaco.Range(
-                    lineNumber,
-                    1,
-                    lineNumber,
-                    model.getLineMaxColumn(lineNumber),
-                ),
-                options: variableLines
-                    ? {
-                          isWholeLine: true,
-                          className: listGapAfterClass,
-                          lineHeight: listLineHeight,
-                      }
-                    : {
-                          isWholeLine: true,
-                          className: listGapAfterClass,
-                      },
-            });
-        }
+        const gapLines = variableLines ? listItemGapAfterLines(lineModel, listStarts, tabSize) : [];
+        zones.push(...this.listGapZones(gapLines));
         for (const start of listStarts) {
             const indentColumns = listWrapIndentColumns(start);
             if (indentColumns <= 0) {
@@ -1233,6 +1214,7 @@ export class InlinePresentation {
             }
         });
         this.zones = [];
+        this.listGapNodes.clear();
         for (const widget of this.tableWidgets.values()) {
             this.editor.removeContentWidget(widget);
         }
@@ -1738,6 +1720,7 @@ export class InlinePresentation {
             boxes.filter((box) => box.width > 12),
             lines,
         );
+        this.coverListGapZones(dom, boxes);
         const frontMatterRows = [
             ...dom.querySelectorAll<HTMLElement>(".inline-md-front-matter-line"),
         ].map((row) => row.getBoundingClientRect());
@@ -1822,6 +1805,70 @@ export class InlinePresentation {
                 piece.style.width = box.styleWidth;
             }
         });
+    }
+
+    private listGapZones(lineNumbers: readonly number[]): ZoneRecord[] {
+        const live = new Set(lineNumbers);
+        for (const lineNumber of this.listGapNodes.keys()) {
+            if (!live.has(lineNumber)) {
+                this.listGapNodes.delete(lineNumber);
+            }
+        }
+        return lineNumbers.map((lineNumber) => {
+            let domNode = this.listGapNodes.get(lineNumber);
+            if (!domNode) {
+                domNode = document.createElement("div");
+                domNode.className = listGapAfterClass;
+                this.listGapNodes.set(lineNumber, domNode);
+            }
+            return {
+                key: `list-gap:${lineNumber}`,
+                zone: {
+                    afterLineNumber: lineNumber,
+                    heightInPx: LIST_ITEM_GAP_PX,
+                    domNode,
+                    suppressMouseDown: true,
+                },
+            };
+        });
+    }
+
+    private coverListGapZones(
+        dom: HTMLElement,
+        boxes: {
+            top: number;
+            height: number;
+            width: number;
+            styleTop: string;
+            styleBottom: string;
+            styleHeight: string;
+        }[],
+    ): void {
+        const zones = [...dom.querySelectorAll<HTMLElement>(`.${listGapAfterClass}`)];
+        for (const zone of zones) {
+            const rect = zone.getBoundingClientRect();
+            if (rect.height < 1) {
+                continue;
+            }
+            for (const box of boxes) {
+                if (box.width <= 12) {
+                    continue;
+                }
+                const bottom = box.top + box.height;
+                if (Math.abs(bottom - rect.top) > 2) {
+                    continue;
+                }
+                const extra = rect.bottom - bottom;
+                if (extra <= 0.5) {
+                    continue;
+                }
+                const next = box.height + extra;
+                box.styleTop = "0px";
+                box.styleBottom = "auto";
+                box.styleHeight = `${next}px`;
+                box.height = next;
+            }
+        }
     }
 
     private syncZones(zones: readonly ZoneRecord[]): void {

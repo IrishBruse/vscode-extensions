@@ -6,6 +6,7 @@ Update any bullet that does not follow this form.
 ## Unreleased
 
 - **Fix**: List item spacing stays after the editor wraps a line again.
+- **Fix**: The space after a list item shows before the editor is focused, and a wrapped line keeps the normal height.
 - **Fix**: A wrapped list line lines up with the text after the marker.
 
 ## 0.7.0

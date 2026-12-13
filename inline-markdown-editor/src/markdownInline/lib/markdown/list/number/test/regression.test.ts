@@ -72,12 +72,14 @@ describe("list selection band", () => {
                 bodyFont: getComputedStyle(paragraph).fontSize,
                 listHeight: header.getBoundingClientRect().height,
                 bodyHeight: paragraph.getBoundingClientRect().height,
+                lineGap: edit.getBoundingClientRect().top - header.getBoundingClientRect().bottom,
             };
         });
         expect(band).not.toBeNull();
         expect(band!.listFont).toBe(band!.bodyFont);
         expect(band!.gap).toBeLessThanOrEqual(1);
-        expect(band!.listHeight).toBeGreaterThan(band!.bodyHeight);
+        expect(band!.listHeight).toBe(band!.bodyHeight);
+        expect(band!.lineGap).toBeGreaterThan(6);
         await expectLineRangeShot(page, join(here, "screenshots", "list-selection-band.png"), {
             from: "Header shows",
             to: "Edit name",
