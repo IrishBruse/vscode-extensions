@@ -1,3 +1,13 @@
+@property --inline-md-line-height {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 0px;
+}
+
+.inline-md-root .monaco-editor .view-line {
+    --inline-md-line-height: 1lh;
+}
+
 .inline-md-bullet {
     display: inline-block;
     width: 1.1em;
@@ -12,6 +22,8 @@
 
 .inline-md-list-hang {
     display: inline-block;
+    position: relative;
+    top: calc((var(--inline-md-line-height) - 1em) / 2);
     width: 1ch;
     height: 1em;
     line-height: 1;

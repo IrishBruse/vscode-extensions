@@ -129,7 +129,49 @@ export function isDragSelecting(): boolean {
     return dragging;
 }
 
-export function bindDragSelection(root: HTMLElement, onDragEnd?: () => void): () => void {
+export interface ListGapBand {
+    readonly top: number;
+    readonly bottom: number;
+}
+
+export interface ListGapHit {
+    readonly lineNumber: number;
+    readonly column: number;
+}
+
+export function selectionEndBesideListGap(input: {
+    pointerY: number;
+    sampleOffset: number;
+    zones: readonly ListGapBand[];
+    anchorLine: number;
+    probe: (clientY: number) => ListGapHit | null;
+}): ListGapHit | null {
+    const zone = input.zones.find(
+        (band) => input.pointerY >= band.top && input.pointerY < band.bottom,
+    );
+    if (!zone || zone.bottom - zone.top < 1) {
+        return null;
+    }
+    const offset = Math.max(2, input.sampleOffset);
+    const above = input.probe(zone.top - offset);
+    const below = input.probe(zone.bottom + offset);
+    if (!above || !below) {
+        return null;
+    }
+    if (input.anchorLine <= above.lineNumber) {
+        return above;
+    }
+    if (input.anchorLine >= below.lineNumber) {
+        return below;
+    }
+    return null;
+}
+
+export function bindDragSelection(
+    root: HTMLElement,
+    onDragEnd?: () => void,
+    onDragMove?: (point: { clientX: number; clientY: number }) => void,
+): () => void {
     const clear = (): void => {
         if (!dragging) {
             return;
@@ -153,14 +195,29 @@ export function bindDragSelection(root: HTMLElement, onDragEnd?: () => void): ()
         }
     };
 
+    const onPointerMove = (event: PointerEvent): void => {
+        if (!dragging || (event.buttons & 1) === 0 || !onDragMove) {
+            return;
+        }
+        const point = { clientX: event.clientX, clientY: event.clientY };
+        queueMicrotask(() => {
+            if (!dragging) {
+                return;
+            }
+            onDragMove(point);
+        });
+    };
+
     root.addEventListener("mousedown", onMouseDown, true);
     window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("mouseup", clear);
     window.addEventListener("blur", clear);
 
     return () => {
         root.removeEventListener("mousedown", onMouseDown, true);
         window.removeEventListener("mousemove", onMouseMove);
+        window.removeEventListener("pointermove", onPointerMove);
         window.removeEventListener("mouseup", clear);
         window.removeEventListener("blur", clear);
         clear();

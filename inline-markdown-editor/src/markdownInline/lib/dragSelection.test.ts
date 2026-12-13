@@ -13,7 +13,7 @@ describe("mouse drag selection", () => {
     it("binds drag selection on the editor column", () => {
         const source = readFileSync(editorPath, "utf8");
         expect(source).toContain("bindDragSelection");
-        expect(source).toContain("bindDragSelection(parent");
+        expect(source).toMatch(/bindDragSelection\(\s*parent/);
     });
 
     it("disables pointer events on rendered blocks while dragging", () => {

@@ -54,8 +54,8 @@ describe("listItemGapAfterLines", () => {
             { lineNumber: 1, className: "inline-md-list-gap-after" },
             { lineNumber: 2, className: "inline-md-list-gap-after" },
         ]);
-        expect(listLineHeightPx(20)).toBe(30);
-        expect(listLineHeightMultiplier(20)).toBe(1.5);
+        expect(listLineHeightPx(20)).toBe(24);
+        expect(listLineHeightMultiplier(20)).toBe(1.2);
         expect(listLineHeightMultiplier(0)).toBe(1);
     });
 

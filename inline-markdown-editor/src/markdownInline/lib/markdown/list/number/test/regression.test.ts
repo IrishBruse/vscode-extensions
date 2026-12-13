@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { LIST_ITEM_GAP_PX } from "../../gap";
 import { expectLineRangeShot, openPlayground } from "../../../../test/support/browser";
 import type { Browser, Page } from "playwright-core";
 
@@ -79,7 +80,8 @@ describe("list selection band", () => {
         expect(band!.listFont).toBe(band!.bodyFont);
         expect(band!.gap).toBeLessThanOrEqual(1);
         expect(band!.listHeight).toBe(band!.bodyHeight);
-        expect(band!.lineGap).toBeGreaterThan(6);
+        expect(band!.lineGap).toBeGreaterThanOrEqual(LIST_ITEM_GAP_PX - 1);
+        expect(band!.lineGap).toBeLessThanOrEqual(LIST_ITEM_GAP_PX + 2);
         await expectLineRangeShot(page, join(here, "screenshots", "list-selection-band.png"), {
             from: "Header shows",
             to: "Edit name",

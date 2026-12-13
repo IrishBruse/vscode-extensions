@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { LIST_ITEM_GAP_PX } from "../gap";
 import { expectLineRangeShot, openPlayground } from "../../../test/support/browser";
 import type { Browser, Page } from "playwright-core";
 
@@ -214,6 +215,149 @@ function expectListGap(rows: readonly WrapRow[]): void {
     expect(beta?.height).toBe(paragraph?.height);
     expect(gamma?.height).toBe(paragraph?.height);
     expect(gammaWrap?.height).toBe(paragraph?.height);
-    expect(rowGap(rows, "Alpha", "Beta")).toBeGreaterThan(6);
+    const gap = rowGap(rows, "Alpha", "Beta");
+    expect(gap).toBeGreaterThanOrEqual(LIST_ITEM_GAP_PX - 1);
+    expect(gap).toBeLessThanOrEqual(LIST_ITEM_GAP_PX + 2);
     expect(rowGap(rows, "Gamma", "before the editor")).toBeLessThanOrEqual(1);
 }
+
+describe("list gap drag", () => {
+    let browser: Browser;
+    let page: Page;
+
+    beforeAll(async () => {
+        const opened = await openPlayground("markdown/list/test/fixtures/gap.md", "Alpha bullet");
+        browser = opened.browser;
+        page = opened.page;
+    });
+
+    afterAll(async () => {
+        await browser?.close();
+    });
+
+    it("keeps the selection on the current item while the pointer crosses the gap", async () => {
+        const path = await page.evaluate(() => {
+            const fold = (value: string | null) => (value ?? "").replaceAll("\u00a0", " ");
+            const lines = [...document.querySelectorAll<HTMLElement>("#editor .view-line")];
+            const alpha = lines.find((line) => fold(line.textContent).includes("Alpha bullet"));
+            const beta = lines.find((line) => fold(line.textContent).includes("Beta bullet"));
+            const word = alpha
+                ? [...alpha.querySelectorAll("span")].find((span) =>
+                      fold(span.textContent).includes("Alpha"),
+                  )
+                : undefined;
+            if (!alpha || !beta || !word) {
+                return null;
+            }
+            const alphaBox = alpha.getBoundingClientRect();
+            const betaBox = beta.getBoundingClientRect();
+            const wordBox = word.getBoundingClientRect();
+            return {
+                startX: wordBox.left + 2,
+                endX: Math.max(wordBox.left + 28, wordBox.right - 2),
+                startY: alphaBox.top + alphaBox.height / 2,
+                endY: betaBox.top + betaBox.height / 2,
+            };
+        });
+        if (!path) {
+            throw new Error("Alpha and Beta list rows are missing");
+        }
+
+        await page.evaluate(() => {
+            const heights: number[] = [];
+            const node = document.createElement("div");
+            node.id = "list-gap-paint";
+            node.hidden = true;
+            document.body.append(node);
+            const loop = (): void => {
+                if (!node.isConnected) {
+                    return;
+                }
+                let tallest = 0;
+                for (const piece of document.querySelectorAll<HTMLElement>(".selected-text")) {
+                    const height = piece.getBoundingClientRect().height;
+                    if (height > tallest) {
+                        tallest = height;
+                    }
+                }
+                heights.push(Math.round(tallest));
+                node.dataset.heights = heights.join(",");
+                requestAnimationFrame(loop);
+            };
+            requestAnimationFrame(loop);
+        });
+
+        await page.mouse.move(path.startX, path.startY);
+        await page.mouse.down();
+        const steps = 16;
+        const samples: { inGap: boolean; onNextLine: boolean; joined: boolean }[] = [];
+        for (let step = 1; step <= steps; step += 1) {
+            const y = path.startY + ((path.endY - path.startY) * step) / steps;
+            const x = path.startX + ((path.endX - path.startX) * step) / steps;
+            await page.mouse.move(x, y);
+            const sample = await page.evaluate((pointerY: number) => {
+                const fold = (value: string | null) => (value ?? "").replaceAll("\u00a0", " ");
+                const doc = window.__inlineMarkdown.getDocument();
+                const beta = doc.indexOf("Beta bullet");
+                const lineStart = doc.lastIndexOf("\n", beta) + 1;
+                const cursor = window.__inlineMarkdown.getCursor();
+                const zone = [
+                    ...document.querySelectorAll<HTMLElement>(".inline-md-list-gap-after"),
+                ]
+                    .map((entry) => entry.getBoundingClientRect())
+                    .find((rect) => pointerY >= rect.top && pointerY < rect.bottom);
+                const alpha = [
+                    ...document.querySelectorAll<HTMLElement>("#editor .view-line"),
+                ].find((line) => fold(line.textContent).includes("Alpha bullet"));
+                const alphaBox = alpha?.getBoundingClientRect();
+                let joined = false;
+                if (zone && alphaBox) {
+                    for (const piece of document.querySelectorAll<HTMLElement>(".selected-text")) {
+                        const rect = piece.getBoundingClientRect();
+                        if (rect.width <= 12) {
+                            continue;
+                        }
+                        const onAlpha =
+                            rect.top < alphaBox.bottom - 0.5 && rect.bottom > alphaBox.top + 0.5;
+                        if (onAlpha && rect.bottom >= zone.bottom - 1.5) {
+                            joined = true;
+                        }
+                    }
+                }
+                return {
+                    inGap: zone !== undefined,
+                    onNextLine: cursor >= lineStart,
+                    joined,
+                };
+            }, y);
+            samples.push(sample);
+        }
+        await page.mouse.up();
+
+        const painted = await page.evaluate(() => {
+            const node = document.getElementById("list-gap-paint");
+            const heights = (node?.dataset.heights ?? "")
+                .split(",")
+                .filter((entry) => entry.length > 0)
+                .map((entry) => Number(entry));
+            node?.remove();
+            return heights;
+        });
+
+        const inGap = samples.filter((sample) => sample.inGap);
+        expect(inGap.length).toBeGreaterThan(0);
+        expect(inGap.every((sample) => !sample.onNextLine && sample.joined)).toBe(true);
+        expect(samples.some((sample) => sample.onNextLine)).toBe(true);
+
+        let dips = 0;
+        for (let index = 2; index < painted.length; index += 1) {
+            const before = painted[index - 2] ?? 0;
+            const middle = painted[index - 1] ?? 0;
+            const after = painted[index] ?? 0;
+            if (before > 8 && middle < before - 2 && after > middle + 2) {
+                dips += 1;
+            }
+        }
+        expect(dips).toBe(0);
+    });
+});

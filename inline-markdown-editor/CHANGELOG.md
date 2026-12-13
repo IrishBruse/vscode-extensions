@@ -5,6 +5,9 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+- **Fix**: The list bullet sits in the vertical center of its line.
+- **Fix**: The space between list items is smaller, and a text selection stays steady across that space.
+- **Fix**: The line under a table header sits in the middle of its row.
 - **Fix**: Opening a markdown file shows the editor without waiting for Mermaid to load.
 - **Fix**: A long markdown file shows its start before the rest of the file loads.
 - **Add**: A setting turns the space after a list item off, and that space stays on by default.

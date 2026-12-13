@@ -86,8 +86,10 @@ describe("table layout", () => {
             });
             const rule = document.querySelector(".inline-md-table-rule td");
             const ruleStyle = rule instanceof HTMLElement ? getComputedStyle(rule) : null;
-            const body = document.querySelector(".inline-md-table tbody td");
-            const bodyStyle = body instanceof HTMLElement ? getComputedStyle(body) : null;
+            const bodyCell = document.querySelector(
+                ".inline-md-table tbody tr:not(.inline-md-table-rule) td",
+            );
+            const bodyStyle = bodyCell instanceof HTMLElement ? getComputedStyle(bodyCell) : null;
             return {
                 appleHeight: appleBox?.height ?? 0,
                 plainHeight: plain?.getBoundingClientRect().height ?? 0,
@@ -95,6 +97,8 @@ describe("table layout", () => {
                 hitTable: (hit?.closest(".inline-md-table") ?? null) !== null,
                 covered,
                 ruleBorder: Number.parseFloat(ruleStyle?.borderTopWidth ?? "0"),
+                rulePosition: ruleStyle?.backgroundPosition ?? "",
+                ruleSize: ruleStyle?.backgroundSize ?? "",
                 bodyLeft: Number.parseFloat(bodyStyle?.borderLeftWidth ?? "0"),
                 bodyBottom: Number.parseFloat(bodyStyle?.borderBottomWidth ?? "0"),
             };
@@ -109,7 +113,9 @@ describe("table layout", () => {
             { needle: "Apple", height: expect.closeTo(report.plainHeight, 0), numbered: true },
             { needle: "Pear", height: expect.closeTo(report.plainHeight, 0), numbered: true },
         ]);
-        expect(report.ruleBorder).toBeGreaterThan(0);
+        expect(report.ruleBorder).toBe(0);
+        expect(report.rulePosition).toBe("50% 50%");
+        expect(report.ruleSize).toBe("100% 2px");
         expect(report.bodyLeft).toBeGreaterThan(0);
         expect(report.bodyBottom).toBe(0);
     });
@@ -262,6 +268,8 @@ describe("table layout", () => {
                 ruleWidth: rule?.width ?? 0,
                 tableWidth: table?.width ?? 0,
                 ruleBorder: Number.parseFloat(ruleStyle?.borderTopWidth ?? "0"),
+                rulePosition: ruleStyle?.backgroundPosition ?? "",
+                ruleSize: ruleStyle?.backgroundSize ?? "",
                 rightBorder: Number.parseFloat(endStyle?.borderRightWidth ?? "0"),
                 endRight: endBox?.right ?? 0,
                 tableRight: table?.right ?? 0,
@@ -274,7 +282,9 @@ describe("table layout", () => {
         expect(report.role).toBeLessThan(report.notes);
         expect(report.notes).toBeGreaterThan(report.engineer + 4);
         expect(Math.abs(report.ruleWidth - report.tableWidth)).toBeLessThan(2);
-        expect(report.ruleBorder).toBeGreaterThanOrEqual(2);
+        expect(report.ruleBorder).toBe(0);
+        expect(report.rulePosition).toBe("50% 50%");
+        expect(report.ruleSize).toBe("100% 2px");
         expect(report.rightBorder).toBeGreaterThanOrEqual(2);
         expect(Math.abs(report.endRight - report.tableRight)).toBeLessThan(1);
         expect(report.endRight).toBeLessThanOrEqual(report.linesRight);

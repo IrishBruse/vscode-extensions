@@ -47,6 +47,7 @@ import { previewContentClass, previewContentRange } from "./preview/paint";
 import { refreshMermaidCodeLens, setHiddenAreas } from "./monaco";
 import { rawGhostClass, rawHeadingBounds, rawHeadingClass, rawLinkSpans } from "./raw/paint";
 import { reveal, revealCode, showFormatted } from "./reveal";
+import { isDragSelecting } from "./selection";
 import { scopesOverlapping } from "./document/scopes";
 import { cachedScopes, fullPaintLineLimit, releaseScopes } from "./document/scopeCache";
 import { paintLineSpan } from "./document/paintWindow";
@@ -520,7 +521,9 @@ export class InlinePresentation {
     private zoneKey = "";
     private readonly listGapNodes = new Map<number, HTMLElement>();
     private selectionListener: monaco.IDisposable | undefined;
+    private selectionObserver: MutationObserver | undefined;
     private selectionFrame = 0;
+    private applyingSelectionHeights = false;
     private frontMatter: FrontMatterSpan | undefined;
     private yamlLabel: YamlLabelWidget | undefined;
     private readonly mermaidOpenWidgets = new Map<string, MermaidOpenPreviewWidget>();
@@ -560,6 +563,20 @@ export class InlinePresentation {
         this.scrollListener = editor.onDidScrollChange(() => {
             this.scheduleWindow();
         });
+        const dom = editor.getDomNode();
+        if (dom) {
+            this.selectionObserver = new MutationObserver(() => {
+                if (this.applyingSelectionHeights || !isDragSelecting()) {
+                    return;
+                }
+                this.applySelectionHeights();
+            });
+            this.selectionObserver.observe(dom, {
+                subtree: true,
+                attributes: true,
+                attributeFilter: ["style"],
+            });
+        }
     }
 
     prepareReveal(offset: number): void {
@@ -1241,6 +1258,8 @@ export class InlinePresentation {
             cancelAnimationFrame(this.selectionFrame);
             this.selectionFrame = 0;
         }
+        this.selectionObserver?.disconnect();
+        this.selectionObserver = undefined;
     }
 
     private replacement(
@@ -1686,124 +1705,134 @@ export class InlinePresentation {
     }
 
     private applySelectionHeights(): void {
+        if (this.applyingSelectionHeights) {
+            return;
+        }
         const dom = this.editor.getDomNode();
         if (!dom) {
             return;
         }
-        const pieces = [...dom.querySelectorAll<HTMLElement>(".selected-text")];
-        const viewLines = [...dom.querySelectorAll<HTMLElement>(".view-lines .view-line")];
-        const boxes = pieces.map((piece) => {
-            const rect = piece.getBoundingClientRect();
-            return {
-                top: rect.top,
-                left: rect.left,
-                width: rect.width,
-                height: rect.height,
-                styleTop: piece.style.top,
-                styleLeft: piece.style.left,
-                styleBottom: piece.style.bottom,
-                styleHeight: piece.style.height,
-                styleWidth: piece.style.width,
-                radius: [],
-            };
-        });
-        const lines = viewLines.map((viewLine) => {
-            const rect = viewLine.getBoundingClientRect();
-            return {
-                top: rect.top,
-                height: rect.height,
-                stretchToLineHeight: stretchesSelectionLine(viewLine),
-            };
-        });
-        layoutSelectionPieces(
-            boxes.filter((box) => box.width > 12),
-            lines,
-        );
-        this.coverListGapZones(dom, boxes);
-        const frontMatterRows = [
-            ...dom.querySelectorAll<HTMLElement>(".inline-md-front-matter-line"),
-        ].map((row) => row.getBoundingClientRect());
-        for (const viewLine of viewLines) {
-            const bounds = viewLine.getBoundingClientRect();
-            const inFrontMatter = frontMatterRows.some(
-                (row) => bounds.top < row.bottom - 0.5 && bounds.bottom > row.top + 0.5,
+        this.applyingSelectionHeights = true;
+        try {
+            const pieces = [...dom.querySelectorAll<HTMLElement>(".selected-text")];
+            const viewLines = [...dom.querySelectorAll<HTMLElement>(".view-lines .view-line")];
+            const boxes = pieces.map((piece) => {
+                const rect = piece.getBoundingClientRect();
+                return {
+                    top: rect.top,
+                    left: rect.left,
+                    width: rect.width,
+                    height: rect.height,
+                    styleTop: piece.style.top,
+                    styleLeft: piece.style.left,
+                    styleBottom: piece.style.bottom,
+                    styleHeight: piece.style.height,
+                    styleWidth: piece.style.width,
+                    radius: [],
+                };
+            });
+            const lines = viewLines.map((viewLine) => {
+                const rect = viewLine.getBoundingClientRect();
+                return {
+                    top: rect.top,
+                    height: rect.height,
+                    stretchToLineHeight: stretchesSelectionLine(viewLine),
+                };
+            });
+            layoutSelectionPieces(
+                boxes.filter((box) => box.width > 12),
+                lines,
             );
-            if (!inFrontMatter) {
-                continue;
-            }
-            let textRight = bounds.left;
-            for (const span of viewLine.querySelectorAll("span")) {
-                if (span.childElementCount > 0) {
+            this.coverListGapZones(dom, boxes, viewLines);
+            const frontMatterRows = [
+                ...dom.querySelectorAll<HTMLElement>(".inline-md-front-matter-line"),
+            ].map((row) => row.getBoundingClientRect());
+            for (const viewLine of viewLines) {
+                const bounds = viewLine.getBoundingClientRect();
+                const inFrontMatter = frontMatterRows.some(
+                    (row) => bounds.top < row.bottom - 0.5 && bounds.bottom > row.top + 0.5,
+                );
+                if (!inFrontMatter) {
                     continue;
                 }
-                const text = (span.textContent ?? "").replaceAll("\u00a0", " ").trim();
-                if (text.length === 0) {
+                let textRight = bounds.left;
+                for (const span of viewLine.querySelectorAll("span")) {
+                    if (span.childElementCount > 0) {
+                        continue;
+                    }
+                    const text = (span.textContent ?? "").replaceAll("\u00a0", " ").trim();
+                    if (text.length === 0) {
+                        continue;
+                    }
+                    textRight = Math.max(textRight, span.getBoundingClientRect().right);
+                }
+                const newlinePx = this.editor.getOption(
+                    monaco.editor.EditorOption.fontInfo,
+                ).spaceWidth;
+                for (const box of boxes) {
+                    const centerY = box.top + box.height / 2;
+                    if (centerY < bounds.top || centerY >= bounds.bottom) {
+                        continue;
+                    }
+                    clipSelectionToText(box, textRight, newlinePx);
+                }
+                for (const mask of dom.querySelectorAll<HTMLElement>(
+                    ".cslr.monaco-editor-background",
+                )) {
+                    const rect = mask.getBoundingClientRect();
+                    const centerY = rect.top + rect.height / 2;
+                    if (
+                        centerY < bounds.top ||
+                        centerY >= bounds.bottom ||
+                        rect.left < textRight - 0.5
+                    ) {
+                        continue;
+                    }
+                    mask.style.width = "0px";
+                }
+            }
+            const pad = headingSelectionPadPx(
+                this.editor.getOption(monaco.editor.EditorOption.fontSize),
+            );
+            for (const viewLine of viewLines) {
+                const heading = viewLine.querySelector(selectionHeadingSelector);
+                if (!(heading instanceof HTMLElement)) {
                     continue;
                 }
-                textRight = Math.max(textRight, span.getBoundingClientRect().right);
-            }
-            const newlinePx = this.editor.getOption(monaco.editor.EditorOption.fontInfo).spaceWidth;
-            for (const box of boxes) {
-                const centerY = box.top + box.height / 2;
-                if (centerY < bounds.top || centerY >= bounds.bottom) {
-                    continue;
+                const bounds = viewLine.getBoundingClientRect();
+                const textRight = heading.getBoundingClientRect().right;
+                for (const box of boxes) {
+                    const centerY = box.top + box.height / 2;
+                    if (centerY < bounds.top || centerY >= bounds.bottom || box.width < 12) {
+                        continue;
+                    }
+                    extendHeadingSelectionPastText(box, textRight, pad);
                 }
-                clipSelectionToText(box, textRight, newlinePx);
             }
-            for (const mask of dom.querySelectorAll<HTMLElement>(
-                ".cslr.monaco-editor-background",
-            )) {
-                const rect = mask.getBoundingClientRect();
-                const centerY = rect.top + rect.height / 2;
-                if (
-                    centerY < bounds.top ||
-                    centerY >= bounds.bottom ||
-                    rect.left < textRight - 0.5
-                ) {
-                    continue;
+            pieces.forEach((piece, index) => {
+                const box = boxes[index];
+                if (!box) {
+                    return;
                 }
-                mask.style.width = "0px";
-            }
+                if (piece.style.top !== box.styleTop) {
+                    piece.style.top = box.styleTop;
+                }
+                if (piece.style.left !== box.styleLeft) {
+                    piece.style.left = box.styleLeft;
+                }
+                if (piece.style.bottom !== box.styleBottom) {
+                    piece.style.bottom = box.styleBottom;
+                }
+                if (piece.style.height !== box.styleHeight) {
+                    piece.style.height = box.styleHeight;
+                }
+                if (piece.style.width !== box.styleWidth) {
+                    piece.style.width = box.styleWidth;
+                }
+            });
+        } finally {
+            this.applyingSelectionHeights = false;
         }
-        const pad = headingSelectionPadPx(
-            this.editor.getOption(monaco.editor.EditorOption.fontSize),
-        );
-        for (const viewLine of viewLines) {
-            const heading = viewLine.querySelector(selectionHeadingSelector);
-            if (!(heading instanceof HTMLElement)) {
-                continue;
-            }
-            const bounds = viewLine.getBoundingClientRect();
-            const textRight = heading.getBoundingClientRect().right;
-            for (const box of boxes) {
-                const centerY = box.top + box.height / 2;
-                if (centerY < bounds.top || centerY >= bounds.bottom || box.width < 12) {
-                    continue;
-                }
-                extendHeadingSelectionPastText(box, textRight, pad);
-            }
-        }
-        pieces.forEach((piece, index) => {
-            const box = boxes[index];
-            if (!box) {
-                return;
-            }
-            if (piece.style.top !== box.styleTop) {
-                piece.style.top = box.styleTop;
-            }
-            if (piece.style.left !== box.styleLeft) {
-                piece.style.left = box.styleLeft;
-            }
-            if (piece.style.bottom !== box.styleBottom) {
-                piece.style.bottom = box.styleBottom;
-            }
-            if (piece.style.height !== box.styleHeight) {
-                piece.style.height = box.styleHeight;
-            }
-            if (piece.style.width !== box.styleWidth) {
-                piece.style.width = box.styleWidth;
-            }
-        });
     }
 
     setListItemGap(enabled: boolean): void {
@@ -1850,30 +1879,39 @@ export class InlinePresentation {
             styleBottom: string;
             styleHeight: string;
         }[],
+        viewLines: readonly HTMLElement[],
     ): void {
         const zones = [...dom.querySelectorAll<HTMLElement>(`.${listGapAfterClass}`)];
         for (const zone of zones) {
-            const rect = zone.getBoundingClientRect();
-            if (rect.height < 1) {
+            const zoneRect = zone.getBoundingClientRect();
+            if (zoneRect.height < 1) {
                 continue;
             }
+            const line = viewLines.find((viewLine) => {
+                const lineRect = viewLine.getBoundingClientRect();
+                return Math.abs(lineRect.bottom - zoneRect.top) <= 2;
+            });
+            if (!line) {
+                continue;
+            }
+            const lineRect = line.getBoundingClientRect();
+            const lineHeight = Math.round(lineRect.height);
             for (const box of boxes) {
                 if (box.width <= 12) {
                     continue;
                 }
-                const bottom = box.top + box.height;
-                if (Math.abs(bottom - rect.top) > 2) {
+                const startsOnLine = box.top >= lineRect.top - 1 && box.top < lineRect.bottom - 1;
+                if (!startsOnLine) {
                     continue;
                 }
-                const extra = rect.bottom - bottom;
-                if (extra <= 0.5) {
+                const target = Math.round(zoneRect.bottom - box.top);
+                if (target <= lineHeight + 1) {
                     continue;
                 }
-                const next = box.height + extra;
                 box.styleTop = "0px";
                 box.styleBottom = "auto";
-                box.styleHeight = `${next}px`;
-                box.height = next;
+                box.styleHeight = `${target}px`;
+                box.height = target;
             }
         }
     }

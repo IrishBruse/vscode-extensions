@@ -9,6 +9,7 @@ import {
     extendSelectionAboveLine,
     layoutSelectionPieces,
     extendHeadingSelectionPastText,
+    selectionEndBesideListGap,
     selectionHeadingSelector,
     stretchesSelectionLine,
     type SelectionBox,
@@ -144,7 +145,7 @@ describe("stretchesSelectionLine", () => {
     });
 });
 
-type PointerEvent = { button: number; buttons: number };
+type PointerEvent = { button: number; buttons: number; clientX: number; clientY: number };
 
 function pointerTarget() {
     const listeners = new Map<string, Array<(event: PointerEvent) => void>>();
@@ -160,7 +161,7 @@ function pointerTarget() {
         },
         emit(type: string, event: Partial<PointerEvent> = {}) {
             for (const listener of listeners.get(type) ?? []) {
-                listener({ button: 0, buttons: 0, ...event });
+                listener({ button: 0, buttons: 0, clientX: 0, clientY: 0, ...event });
             }
         },
         listenerCount(type: string) {
@@ -180,6 +181,55 @@ function dragRoot() {
         },
     };
 }
+
+describe("selectionEndBesideListGap", () => {
+    const zones = [{ top: 100, bottom: 104 }];
+    const probe = (clientY: number) => {
+        if (clientY < 100) {
+            return { lineNumber: 2, column: 8 };
+        }
+        if (clientY > 104) {
+            return { lineNumber: 3, column: 9 };
+        }
+        return { lineNumber: 3, column: 1 };
+    };
+
+    it("keeps a downward drag on the item above the gap", () => {
+        expect(
+            selectionEndBesideListGap({
+                pointerY: 101,
+                sampleOffset: 8,
+                zones,
+                anchorLine: 2,
+                probe,
+            }),
+        ).toEqual({ lineNumber: 2, column: 8 });
+    });
+
+    it("keeps an upward drag on the item below the gap", () => {
+        expect(
+            selectionEndBesideListGap({
+                pointerY: 102,
+                sampleOffset: 8,
+                zones,
+                anchorLine: 4,
+                probe,
+            }),
+        ).toEqual({ lineNumber: 3, column: 9 });
+    });
+
+    it("leaves a pointer that is on a text line", () => {
+        expect(
+            selectionEndBesideListGap({
+                pointerY: 90,
+                sampleOffset: 8,
+                zones,
+                anchorLine: 2,
+                probe,
+            }),
+        ).toBeNull();
+    });
+});
 
 describe("drag selection", () => {
     afterEach(() => {
@@ -227,10 +277,30 @@ describe("drag selection", () => {
         expect(ended).toEqual([1, 2, 3, 4]);
         expect(root.listenerCount("mousedown")).toBe(0);
         expect(windowTarget.listenerCount("mousemove")).toBe(0);
+        expect(windowTarget.listenerCount("pointermove")).toBe(0);
         expect(windowTarget.listenerCount("mouseup")).toBe(0);
         expect(windowTarget.listenerCount("blur")).toBe(0);
         root.emit("mousedown", { button: 0 });
         expect(isDragSelecting()).toBe(false);
+    });
+
+    it("reports the pointer after the drag event", async () => {
+        const root = dragRoot();
+        const windowTarget = pointerTarget();
+        vi.stubGlobal("window", windowTarget);
+        const moves: { clientX: number; clientY: number }[] = [];
+        const stop = bindDragSelection(root as unknown as HTMLElement, undefined, (point) => {
+            moves.push(point);
+        });
+        root.emit("mousedown", { button: 0 });
+        windowTarget.emit("pointermove", { buttons: 1, clientX: 12, clientY: 40 });
+        expect(moves).toEqual([]);
+        await Promise.resolve();
+        expect(moves).toEqual([{ clientX: 12, clientY: 40 }]);
+        windowTarget.emit("pointermove", { buttons: 0, clientX: 12, clientY: 40 });
+        await Promise.resolve();
+        expect(moves).toEqual([{ clientX: 12, clientY: 40 }]);
+        stop();
     });
 
     it("clears a drag that has no end callback", () => {

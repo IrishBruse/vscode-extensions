@@ -110,10 +110,14 @@ describe("list bullet column", () => {
             ) {
                 return null;
             }
+            const lineBox = line.getBoundingClientRect();
             const bulletBox = bullet.getBoundingClientRect();
             return {
                 bulletLeft: bulletBox.left,
                 bulletRight: bulletBox.right,
+                bulletTop: bulletBox.top - lineBox.top,
+                bulletHeight: bulletBox.height,
+                lineHeight: lineBox.height,
                 bulletText: bullet.textContent,
                 labelLeft: label.getBoundingClientRect().left,
                 numberRight: number.getBoundingClientRect().right,
@@ -123,6 +127,8 @@ describe("list bullet column", () => {
         expect(seen!.bulletText.replaceAll("\u00a0", "").replaceAll(" ", "")).toBe("•");
         expect(seen!.bulletLeft).toBeGreaterThan(seen!.numberRight - 1);
         expect(seen!.labelLeft).toBeGreaterThan(seen!.bulletRight + 1);
+        const slack = (seen!.lineHeight - seen!.bulletHeight) / 2;
+        expect(Math.abs(seen!.bulletTop - slack)).toBeLessThanOrEqual(1);
     });
 
     it("matches the saved picture of the bullet on the dash column", async () => {

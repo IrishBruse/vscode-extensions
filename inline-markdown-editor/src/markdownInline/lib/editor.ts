@@ -1,6 +1,7 @@
 import * as monaco from "monaco-editor/editor/editor.api";
 import { InlinePresentation } from "./decorations";
-import { bindDragSelection, isDragSelecting } from "./selection";
+import { listGapAfterClass } from "./preview/listItemGap";
+import { bindDragSelection, isDragSelecting, selectionEndBesideListGap } from "./selection";
 import {
     bindMermaidCodeLens,
     installInlineKeybindings,
@@ -149,10 +150,16 @@ export function mountInlineEditor(
         bootComplete = true;
         parent.classList.remove("inline-md-booting");
     };
-    const unbindDragSelection = bindDragSelection(parent, () => {
-        refresh();
-        fitContent();
-    });
+    const unbindDragSelection = bindDragSelection(
+        parent,
+        () => {
+            refresh();
+            fitContent();
+        },
+        (point) => {
+            holdListGapSelection(point);
+        },
+    );
     const column = document.createElement("div");
     column.className = "inline-md-column";
     parent.append(column);
@@ -1007,6 +1014,56 @@ export function mountInlineEditor(
         queueMicrotask(() => {
             revealOffset(0);
         });
+    }
+
+    function holdListGapSelection(point: { clientX: number; clientY: number }): void {
+        const model = editor.getModel();
+        const selection = editor.getSelection();
+        if (!model || !selection || selection.isEmpty()) {
+            return;
+        }
+        const zones = [...parent.querySelectorAll<HTMLElement>(`.${listGapAfterClass}`)].flatMap(
+            (zone) => {
+                const rect = zone.getBoundingClientRect();
+                if (rect.height < 1) {
+                    return [];
+                }
+                return [{ top: rect.top, bottom: rect.bottom }];
+            },
+        );
+        if (zones.length === 0) {
+            return;
+        }
+        const lineHeight = editor.getOption(monaco.editor.EditorOption.lineHeight);
+        const next = selectionEndBesideListGap({
+            pointerY: point.clientY,
+            sampleOffset: lineHeight / 2,
+            zones,
+            anchorLine: selection.selectionStartLineNumber,
+            probe: (clientY) => {
+                const hit = editor.getTargetAtClientPoint(point.clientX, clientY);
+                const position = hit?.position;
+                if (!position) {
+                    return null;
+                }
+                return { lineNumber: position.lineNumber, column: position.column };
+            },
+        });
+        if (
+            !next ||
+            (selection.positionLineNumber === next.lineNumber &&
+                selection.positionColumn === next.column)
+        ) {
+            return;
+        }
+        editor.setSelection(
+            new monaco.Selection(
+                selection.selectionStartLineNumber,
+                selection.selectionStartColumn,
+                next.lineNumber,
+                next.column,
+            ),
+        );
     }
 
     return {
