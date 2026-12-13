@@ -23,7 +23,6 @@ export interface InlineEdit {
 export interface MountInlineEditorOptions {
     text: string;
     documentUrl: string;
-    contentPending?: boolean;
     readOnly?: boolean;
     skillFrontMatter?: boolean;
     listItemGap?: boolean;
@@ -32,7 +31,22 @@ export interface MountInlineEditorOptions {
     onLink?: (href: string) => void;
     onOpenMermaidPreview?: (openLine: number) => void;
     onVisibleLine?: (line: number) => void;
+    onReady?: () => void;
     diff?: DiffPaint;
+}
+
+function exceedsPaintLineLimit(text: string): boolean {
+    let lines = 1;
+    for (let index = 0; index < text.length; index += 1) {
+        if (text.charCodeAt(index) !== 10) {
+            continue;
+        }
+        lines += 1;
+        if (lines > fullPaintLineLimit) {
+            return true;
+        }
+    }
+    return false;
 }
 
 export interface InlineEditorHandle {
@@ -127,6 +141,7 @@ export function mountInlineEditor(
     const hadRoot = parent.classList.contains("inline-md-root");
     parent.classList.add("inline-md-root", "inline-md-booting");
     let bootComplete = false;
+    let revealFrame = 0;
     const finishBoot = (): void => {
         if (bootComplete) {
             return;
@@ -757,18 +772,17 @@ export function mountInlineEditor(
         });
     };
     const revealEditor = (): void => {
-        if (bootComplete) {
+        if (bootComplete || revealFrame !== 0) {
             return;
         }
-        requestAnimationFrame(() => {
+        revealFrame = requestAnimationFrame(() => {
+            revealFrame = 0;
             fitNow();
-            requestAnimationFrame(finishBoot);
+            finishBoot();
+            options.onReady?.();
         });
     };
     const scheduleInitialReveal = (): void => {
-        if (options.contentPending === true) {
-            return;
-        }
         revealEditor();
     };
     const placeFindWidget = (): void => {
@@ -1009,6 +1023,10 @@ export function mountInlineEditor(
             if (fitFrame !== 0) {
                 cancelAnimationFrame(fitFrame);
             }
+            if (revealFrame !== 0) {
+                cancelAnimationFrame(revealFrame);
+                revealFrame = 0;
+            }
             window.removeEventListener("resize", placeFindWidget);
             findVisibilityListener?.dispose();
             parent.classList.remove("inline-md-editor-scroll");
@@ -1044,6 +1062,15 @@ export function mountInlineEditor(
             const current = model.getValue();
             if (current === text) {
                 return;
+            }
+            if (exceedsPaintLineLimit(text)) {
+                editorOwnsScroll = true;
+                parent.classList.add("inline-md-editor-scroll");
+                editor.updateOptions({
+                    wrappingStrategy: "simple",
+                    allowVariableLineHeights: false,
+                    scrollbar: editorScrollbar,
+                });
             }
             const selection = editor.getSelection();
             const anchor = selection ? model.getOffsetAt(selection.getSelectionStart()) : 0;

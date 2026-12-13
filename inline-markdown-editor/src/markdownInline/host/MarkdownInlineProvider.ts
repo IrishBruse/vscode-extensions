@@ -33,7 +33,11 @@ import {
     openMarkdownWithRawEditor,
     shouldUseMarkdownCustomEditor,
 } from "./shouldUseMarkdownCustomEditor";
-import { isSkillMarkdownPath, prefixMarkdownForFastOpen } from "./webviewInitialState";
+import {
+    FAST_OPEN_MAX_CHARS,
+    isSkillMarkdownPath,
+    prefixMarkdownForFastOpen,
+} from "./webviewInitialState";
 import { lineForHeadingFragment } from "../lib/markdown/link/fragment";
 
 export const MARKDOWN_INLINE_VIEW_TYPE = "inline-markdown-editor.markdownInline";
@@ -150,6 +154,16 @@ function resolveMarkdownLinkTarget(href: string, documentUri: Uri): Uri {
     const baseDir = Uri.joinPath(documentUri, "..");
     const targetPath = pathPart.length > 0 ? pathPart : (documentUri.path.split("/").pop() ?? "");
     return Uri.joinPath(baseDir, ...targetPath.split("/").filter(Boolean));
+}
+
+function fastOpenDocument(document: TextDocument): { content: string; complete: boolean } {
+    const length = document.offsetAt(document.lineAt(document.lineCount - 1).range.end);
+    if (length <= FAST_OPEN_MAX_CHARS) {
+        return { content: document.getText(), complete: true };
+    }
+    const probeEnd = document.positionAt(Math.min(length, FAST_OPEN_MAX_CHARS + 1));
+    const probe = document.getText(new Range(0, 0, probeEnd.line, probeEnd.character));
+    return { content: prefixMarkdownForFastOpen(probe), complete: false };
 }
 
 function fragmentFromHref(href: string): string | undefined {
@@ -345,20 +359,21 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
 
         const renderHtml = () => {
             webviewReady = false;
-            const text = document.getText();
-            const prefix = options.diff ? text : prefixMarkdownForFastOpen(text);
-            htmlContentIsPrefix = prefix.length < text.length;
+            const opened = options.diff
+                ? { content: document.getText(), complete: true }
+                : fastOpenDocument(document);
+            htmlContentIsPrefix = !opened.complete;
             webviewPanel.webview.html = getEditorHtml(
                 document.uri,
                 webviewPanel.webview,
                 this.context.extensionUri,
                 editorWebview.messageSecret,
                 {
-                    content: prefix,
+                    content: opened.content,
                     documentVersion: document.version,
                     readOnly: options.readOnly,
                     scrollSync: options.scrollSync,
-                    contentComplete: !htmlContentIsPrefix,
+                    contentComplete: opened.complete,
                     listItemGap: listItemGapEnabled(),
                     diff: options.diff?.(),
                 },

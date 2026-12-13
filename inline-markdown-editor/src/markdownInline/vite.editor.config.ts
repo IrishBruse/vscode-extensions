@@ -9,41 +9,76 @@ const outDir = path.join(dir, "../../media/markdownInline");
 const monacoRoot = path.join(path.dirname(require.resolve("monaco-editor")), "../..");
 const monacoEditorMainCss = path.join(monacoRoot, "min/vs/editor/editor.main.css");
 
-function mermaidBundleChunk(id: string): string | undefined {
-    if (!id.includes("node_modules")) {
-        return undefined;
+const mermaidMarkers = [
+    "/mermaid/",
+    "\\mermaid\\",
+    "@mermaid-js",
+    "chevrotain",
+    "cytoscape",
+    "dagre-d3-es",
+    "/d3/",
+    "/d3-",
+    "khroma",
+    "roughjs",
+    "dompurify",
+    "elkjs",
+    "katex",
+    "marked",
+    "stylis",
+    "dayjs",
+    "@braintree/sanitize-url",
+    "@iconify/",
+    "@upsetjs/venn",
+    "d3-sankey",
+    "ts-dedent",
+    "es-toolkit",
+];
+
+function isMermaidModule(id: string): boolean {
+    return (
+        id.includes("node_modules") &&
+        !id.includes("monaco-editor") &&
+        mermaidMarkers.some((marker) => id.includes(marker))
+    );
+}
+
+const mermaidUsedByEditor = new Map<string, boolean>();
+
+function mermaidUsedByEditorModule(
+    id: string,
+    getModuleInfo: (moduleId: string) => { importers: readonly string[] } | null,
+): boolean {
+    const known = mermaidUsedByEditor.get(id);
+    if (known !== undefined) {
+        return known;
     }
-    const markers = [
-        "/mermaid/",
-        "\\mermaid\\",
-        "@mermaid-js",
-        "chevrotain",
-        "cytoscape",
-        "dagre-d3-es",
-        "/d3/",
-        "/d3-",
-        "khroma",
-        "roughjs",
-        "dompurify",
-        "elkjs",
-        "katex",
-        "marked",
-        "stylis",
-        "dayjs",
-        "@braintree/sanitize-url",
-        "@iconify/",
-        "@upsetjs/venn",
-        "d3-sankey",
-        "ts-dedent",
-        "es-toolkit",
-    ];
-    return markers.some((marker) => id.includes(marker)) ? "mermaid" : undefined;
+    mermaidUsedByEditor.set(id, false);
+    if (!isMermaidModule(id)) {
+        mermaidUsedByEditor.set(id, true);
+        return true;
+    }
+    const info = getModuleInfo(id);
+    const used =
+        info?.importers.some((importer) => mermaidUsedByEditorModule(importer, getModuleInfo)) ??
+        false;
+    mermaidUsedByEditor.set(id, used);
+    return used;
+}
+
+function resetMermaidChunkCache() {
+    return {
+        name: "reset-mermaid-chunk-cache",
+        buildStart() {
+            mermaidUsedByEditor.clear();
+        },
+    };
 }
 
 export default defineConfig({
     root: dir,
     base: "./",
     publicDir: false,
+    plugins: [resetMermaidChunkCache()],
     resolve: {
         alias: {
             "monaco-editor/min/vs/editor/editor.main.css": monacoEditorMainCss,
@@ -62,10 +97,37 @@ export default defineConfig({
             output: {
                 format: "es",
                 entryFileNames: "editor.js",
-                chunkFileNames: "mermaid-[hash].js",
+                chunkFileNames: "[name]-[hash].js",
                 assetFileNames: "editor[extname]",
-                manualChunks(id) {
-                    return mermaidBundleChunk(id);
+                // Mermaid is one lazy chunk. Keep Vite's preload helper in its own chunk.
+                // A helper inside the Mermaid chunk makes editor.js import the whole bundle.
+                // Call getModuleInfo through a function so `this` stays on the chunk context.
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: "preload",
+                            test: (id: string) => id.includes("preload-helper"),
+                            priority: 20,
+                            minSize: 0,
+                            includeDependenciesRecursively: false,
+                        },
+                        {
+                            debugName: "mermaid",
+                            name: (id, ctx) => {
+                                const getModuleInfo = (moduleId: string) =>
+                                    ctx.getModuleInfo(moduleId);
+                                if (
+                                    !isMermaidModule(id) ||
+                                    mermaidUsedByEditorModule(id, getModuleInfo)
+                                ) {
+                                    return undefined;
+                                }
+                                return "mermaid";
+                            },
+                            priority: 10,
+                            minSize: 0,
+                        },
+                    ],
                 },
             },
         },

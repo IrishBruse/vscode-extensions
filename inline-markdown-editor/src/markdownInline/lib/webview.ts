@@ -17,7 +17,6 @@ interface BootState {
     readonly: boolean;
     skillFrontMatter?: boolean;
     scrollSync?: boolean;
-    contentComplete?: boolean;
     listItemGap?: boolean;
     diff?: DiffPaint;
 }
@@ -103,7 +102,6 @@ if (!(parent instanceof HTMLElement)) {
 const editor = mountInlineEditor(parent, {
     text: boot.content,
     documentUrl: boot.documentUrl,
-    contentPending: boot.contentComplete === false,
     readOnly: boot.readonly,
     skillFrontMatter: boot.skillFrontMatter === true,
     listItemGap: boot.listItemGap !== false,
@@ -154,15 +152,16 @@ const editor = mountInlineEditor(parent, {
           }
         : undefined,
     diff: boot.diff,
+    onReady() {
+        vscode.postMessage({
+            type: "ready",
+            messageSecret,
+            documentVersion: boot.documentVersion,
+        });
+    },
 });
 
 const stopWebviewThemeSync = installWebviewThemeSync(() => webviewThemeTargets(parent));
-
-vscode.postMessage({
-    type: "ready",
-    messageSecret,
-    documentVersion: boot.documentVersion,
-});
 
 window.addEventListener("beforeunload", () => {
     stopWebviewThemeSync();

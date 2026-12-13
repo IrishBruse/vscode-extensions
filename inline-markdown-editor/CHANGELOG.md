@@ -5,7 +5,9 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
-- **Add**: A setting turns the space after a list item off. The space stays on by default.
+- **Fix**: Opening a markdown file shows the editor without waiting for Mermaid to load.
+- **Fix**: A long markdown file shows its start before the rest of the file loads.
+- **Add**: A setting turns the space after a list item off, and that space stays on by default.
 - **Fix**: A wide table wraps the extra columns so the last column stays inside the editor.
 - **Fix**: List item spacing stays after the editor wraps a line again.
 - **Fix**: The space after a list item shows before the editor is focused, and a wrapped line keeps the normal height.
