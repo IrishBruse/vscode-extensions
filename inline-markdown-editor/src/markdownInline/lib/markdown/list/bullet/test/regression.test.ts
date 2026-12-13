@@ -120,7 +120,7 @@ describe("list bullet column", () => {
             };
         });
         expect(seen).not.toBeNull();
-        expect(seen!.bulletText).toBe("•");
+        expect(seen!.bulletText.replaceAll("\u00a0", "").replaceAll(" ", "")).toBe("•");
         expect(seen!.bulletLeft).toBeGreaterThan(seen!.numberRight - 1);
         expect(seen!.labelLeft).toBeGreaterThan(seen!.bulletRight + 1);
     });

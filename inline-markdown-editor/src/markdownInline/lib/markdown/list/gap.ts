@@ -21,6 +21,30 @@ export function listMarkerIndentColumns(
     return columns;
 }
 
+export function listWrapIndentColumns(start: ListItemStart): number {
+    return start.wrapIndentColumns;
+}
+
+const listMarkerHangMax = 24;
+
+export function listMarkerHangClass(columns: number): string {
+    const clamped = Math.max(1, Math.min(columns, listMarkerHangMax));
+    return `inline-md-list-hang inline-md-list-hang-${clamped}`;
+}
+
+export function listMarkerHangColumns(line: string, tabSize: number): number {
+    if (leadingIndentColumns(line, tabSize) !== 0) {
+        return 0;
+    }
+    if (!/^[-*+]([ \t]|$)/.test(line)) {
+        return 0;
+    }
+    if (/^[-*+][ \t]+\[[ xX]\]/.test(line)) {
+        return 0;
+    }
+    return wrapIndentFor(line, 2, tabSize);
+}
+
 export function listMarkerBulletClass(indentColumns: number): string {
     const clamped = Math.max(0, Math.min(indentColumns, 24));
     return `inline-md-list-bullet inline-md-list-indent-${clamped}`;
@@ -64,6 +88,7 @@ export interface ListItemStart {
     readonly lineNumber: number;
     readonly indentColumns: number;
     readonly contentIndentColumns: number;
+    readonly wrapIndentColumns: number;
 }
 
 export interface TextLineModel {
@@ -121,6 +146,37 @@ function contentIndentAtColumn(line: string, column: number, tabSize: number): n
     return listMarkerIndentColumns(line, column, tabSize);
 }
 
+function columnWidthUntil(line: string, column: number, tabSize: number): number {
+    const size = tabSize > 0 ? tabSize : 1;
+    let columns = 0;
+    const end = Math.min(line.length, Math.max(0, column - 1));
+    for (let index = 0; index < end; index += 1) {
+        const character = line[index];
+        columns += character === "\t" ? size - (columns % size) : 1;
+    }
+    return columns;
+}
+
+function columnPastSpaces(line: string, column: number): number {
+    let next = column;
+    while (next <= line.length) {
+        const character = line[next - 1];
+        if (character !== " " && character !== "\t") {
+            break;
+        }
+        next += 1;
+    }
+    return next;
+}
+
+function wrapIndentFor(line: string, contentColumn: number, tabSize: number): number {
+    const content = columnPastSpaces(line, contentColumn);
+    return Math.max(
+        0,
+        columnWidthUntil(line, content, tabSize) - leadingIndentColumns(line, tabSize),
+    );
+}
+
 function orderedPrefixLength(line: string): number | undefined {
     const prefix = orderedListPrefix(line);
     return prefix === undefined ? undefined : prefix.length;
@@ -145,6 +201,7 @@ function startFromListMarker(
         lineNumber: position.lineNumber,
         indentColumns: listMarkerIndentColumns(line, position.column, tabSize),
         contentIndentColumns: contentIndentAtColumn(line, contentColumn, tabSize),
+        wrapIndentColumns: wrapIndentFor(line, contentColumn, tabSize),
     };
 }
 
@@ -156,15 +213,18 @@ function startFromTask(model: TextLineModel, marker: TextRange, tabSize: number)
         lineNumber: position.lineNumber,
         indentColumns: listMarkerIndentColumns(line, position.column, tabSize),
         contentIndentColumns: contentIndentAtColumn(line, contentColumn, tabSize),
+        wrapIndentColumns: wrapIndentFor(line, contentColumn, tabSize),
     };
 }
 
 function startFromOrderedLine(lineNumber: number, line: string, tabSize: number): ListItemStart {
     const prefixLength = orderedPrefixLength(line) ?? 0;
+    const contentColumn = prefixLength + 1;
     return {
         lineNumber,
         indentColumns: leadingIndentColumns(line, tabSize),
-        contentIndentColumns: contentIndentAtColumn(line, prefixLength + 1, tabSize),
+        contentIndentColumns: contentIndentAtColumn(line, contentColumn, tabSize),
+        wrapIndentColumns: wrapIndentFor(line, contentColumn, tabSize),
     };
 }
 

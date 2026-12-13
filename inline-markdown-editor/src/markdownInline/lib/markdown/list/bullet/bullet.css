@@ -9,3 +9,85 @@
 .inline-md-list-mark {
     color: var(--vscode-editor-foreground, #d4d4d4);
 }
+
+.inline-md-list-hang {
+    display: inline-block;
+    width: 1ch;
+    height: 1em;
+    line-height: 1;
+    overflow: hidden;
+    vertical-align: baseline;
+}
+
+.inline-md-list-hang-1 {
+    text-indent: -1ch;
+}
+.inline-md-list-hang-2 {
+    text-indent: -2ch;
+}
+.inline-md-list-hang-3 {
+    text-indent: -3ch;
+}
+.inline-md-list-hang-4 {
+    text-indent: -4ch;
+}
+.inline-md-list-hang-5 {
+    text-indent: -5ch;
+}
+.inline-md-list-hang-6 {
+    text-indent: -6ch;
+}
+.inline-md-list-hang-7 {
+    text-indent: -7ch;
+}
+.inline-md-list-hang-8 {
+    text-indent: -8ch;
+}
+.inline-md-list-hang-9 {
+    text-indent: -9ch;
+}
+.inline-md-list-hang-10 {
+    text-indent: -10ch;
+}
+.inline-md-list-hang-11 {
+    text-indent: -11ch;
+}
+.inline-md-list-hang-12 {
+    text-indent: -12ch;
+}
+.inline-md-list-hang-13 {
+    text-indent: -13ch;
+}
+.inline-md-list-hang-14 {
+    text-indent: -14ch;
+}
+.inline-md-list-hang-15 {
+    text-indent: -15ch;
+}
+.inline-md-list-hang-16 {
+    text-indent: -16ch;
+}
+.inline-md-list-hang-17 {
+    text-indent: -17ch;
+}
+.inline-md-list-hang-18 {
+    text-indent: -18ch;
+}
+.inline-md-list-hang-19 {
+    text-indent: -19ch;
+}
+.inline-md-list-hang-20 {
+    text-indent: -20ch;
+}
+.inline-md-list-hang-21 {
+    text-indent: -21ch;
+}
+.inline-md-list-hang-22 {
+    text-indent: -22ch;
+}
+.inline-md-list-hang-23 {
+    text-indent: -23ch;
+}
+.inline-md-list-hang-24 {
+    text-indent: -24ch;
+}

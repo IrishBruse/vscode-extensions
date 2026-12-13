@@ -5,6 +5,9 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+- **Fix**: List item spacing stays after the editor wraps a line again.
+- **Fix**: A wrapped list line lines up with the text after the marker.
+
 ## 0.7.0
 
 - **Fix**: Opening a markdown file no longer flashes raw source or an empty pane while Monaco starts.

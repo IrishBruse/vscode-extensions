@@ -9,8 +9,11 @@ import {
     listLineHeightMultiplier,
     listLineHeightPx,
     listMarkerBulletClass,
+    listMarkerHangClass,
+    listMarkerHangColumns,
     listMarkerIndentColumns,
     listMarkerIsTask,
+    listWrapIndentColumns,
     monacoLineModel,
 } from "../gap";
 
@@ -68,7 +71,7 @@ describe("listItemGapAfterLines", () => {
         const source = "\t1. item";
         const model = lineModelFromSource(source);
         expect(listItemStartLines(model, parseScopes(source), 4)).toEqual([
-            { lineNumber: 1, indentColumns: 4, contentIndentColumns: 5 },
+            { lineNumber: 1, indentColumns: 4, contentIndentColumns: 5, wrapIndentColumns: 3 },
         ]);
         expect(
             listItemGapAfterLines(model, listItemStartLines(model, parseScopes(source), 4), 4),
@@ -108,7 +111,7 @@ describe("listItemGapAfterLines", () => {
             length: 1,
         } as unknown as string);
         expect(listItemStartLines(model, [], 4)).toEqual([
-            { lineNumber: 1, indentColumns: 0, contentIndentColumns: 0 },
+            { lineNumber: 1, indentColumns: 0, contentIndentColumns: 0, wrapIndentColumns: 0 },
         ]);
     });
 
@@ -123,7 +126,7 @@ describe("listItemGapAfterLines", () => {
         };
         const model = lineModelFromSource("1) item\n");
         expect(listItemStartLines(model, [bareMarker], 4)).toEqual([
-            { lineNumber: 1, indentColumns: 0, contentIndentColumns: 1 },
+            { lineNumber: 1, indentColumns: 0, contentIndentColumns: 1, wrapIndentColumns: 3 },
         ]);
     });
 });
@@ -193,6 +196,29 @@ describe("listMarkerIndentColumns", () => {
         expect(listMarkerIndentColumns("- item", 1, 4)).toBe(0);
         expect(listMarkerIndentColumns("  - nested", 3, 4)).toBe(2);
         expect(listMarkerIndentColumns("\t- tab", 2, 4)).toBe(4);
+    });
+});
+
+describe("listWrapIndentColumns", () => {
+    it("counts the marker and the space after it, not the leading indent", () => {
+        const source = "- item\n  - nested\n1. one\n10. ten\n- [ ] task\n";
+        const starts = listItemStartLines(lineModelFromSource(source), parseScopes(source), 4);
+        expect(starts.map(listWrapIndentColumns)).toEqual([2, 2, 3, 4, 6]);
+    });
+});
+
+describe("listMarkerHangColumns", () => {
+    it("hangs a top-level bullet and leaves nested, ordered, and task lines alone", () => {
+        expect(listMarkerHangColumns("- item", 4)).toBe(2);
+        expect(listMarkerHangColumns("* item", 4)).toBe(2);
+        expect(listMarkerHangColumns("+ item", 4)).toBe(2);
+        expect(listMarkerHangColumns("  - nested", 4)).toBe(0);
+        expect(listMarkerHangColumns("1. one", 4)).toBe(0);
+        expect(listMarkerHangColumns("10. ten", 4)).toBe(0);
+        expect(listMarkerHangColumns("- [ ] task", 4)).toBe(0);
+        expect(listMarkerHangColumns("- [x] task", 4)).toBe(0);
+        expect(listMarkerHangClass(2)).toBe("inline-md-list-hang inline-md-list-hang-2");
+        expect(listMarkerHangClass(40)).toBe("inline-md-list-hang inline-md-list-hang-24");
     });
 });
 

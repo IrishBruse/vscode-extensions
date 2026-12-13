@@ -18,9 +18,14 @@ import {
     headingSelectionPadPx,
 } from "./headingLayout";
 import {
-    listGapPaints,
+    listGapAfterClass,
+    listItemGapAfterLines,
+    listItemStartLines,
     listLineHeightMultiplier,
+    listMarkerHangClass,
+    listMarkerHangColumns,
     listMarkerIsTask,
+    listWrapIndentColumns,
     monacoLineModel,
     type LineSpan,
 } from "./preview/listItemGap";
@@ -1140,19 +1145,42 @@ export class InlinePresentation {
         const lineModel = monacoLineModel(model);
         const listLineHeight = listLineHeightMultiplier(lineHeight);
         const variableLines = model.getLineCount() <= fullPaintLineLimit;
-        for (const gap of listGapPaints(lineModel, visibleScopes, tabSize, lineSpan)) {
+        const listStarts = listItemStartLines(lineModel, visibleScopes, tabSize, lineSpan);
+        for (const lineNumber of listItemGapAfterLines(lineModel, listStarts, tabSize)) {
             decorations.push({
-                range: new monaco.Range(gap.lineNumber, 1, gap.lineNumber, 1),
+                range: new monaco.Range(
+                    lineNumber,
+                    1,
+                    lineNumber,
+                    model.getLineMaxColumn(lineNumber),
+                ),
                 options: variableLines
                     ? {
                           isWholeLine: true,
-                          className: gap.className,
+                          className: listGapAfterClass,
                           lineHeight: listLineHeight,
                       }
                     : {
                           isWholeLine: true,
-                          className: gap.className,
+                          className: listGapAfterClass,
                       },
+            });
+        }
+        for (const start of listStarts) {
+            const indentColumns = listWrapIndentColumns(start);
+            if (indentColumns <= 0) {
+                continue;
+            }
+            decorations.push({
+                range: new monaco.Range(start.lineNumber, 1, start.lineNumber, 2),
+                options: {
+                    before: {
+                        content: " ".repeat(indentColumns),
+                        inlineClassName: "inline-md-hidden",
+                        inlineClassNameAffectsLetterSpacing: true,
+                        cursorStops: monaco.editor.InjectedTextCursorStops.None,
+                    },
+                },
             });
         }
 
@@ -1249,11 +1277,25 @@ export class InlinePresentation {
         model: monaco.editor.ITextModel,
     ): monaco.editor.InjectedTextOptions | undefined {
         switch (scope.kind) {
-            case "listMarker":
+            case "listMarker": {
                 if (listMarkerIsTask(scopes, marker.end, this.sourceText)) {
                     return undefined;
                 }
-                return injected("•", "inline-md-list-mark");
+                const lineNumber = model.getPositionAt(
+                    clampOffset(marker.start, model.getValueLength()),
+                ).lineNumber;
+                const hang = listMarkerHangColumns(
+                    model.getLineContent(lineNumber),
+                    model.getOptions().tabSize,
+                );
+                if (hang > 0) {
+                    return injected(
+                        `${" ".repeat(hang)}\u2022`,
+                        `inline-md-list-mark ${listMarkerHangClass(hang)}`,
+                    );
+                }
+                return injected("\u2022", "inline-md-list-mark");
+            }
             case "task": {
                 const position = model.getPositionAt(
                     clampOffset(marker.start, model.getValueLength()),
