@@ -5,6 +5,7 @@ import {
     blockquoteLineDepth,
     blockquoteWrapIndentColumns,
 } from "./preview/blockquote";
+import { fitColumnWidths } from "./markdown/table/columns";
 import {
     alertClass,
     cursorCoversAlert,
@@ -359,6 +360,10 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
             probe.textContent = text;
             return Math.ceil(probe.offsetWidth);
         };
+        const wordWidth = (text: string): number => {
+            probe.textContent = text;
+            return Math.ceil(probe.getBoundingClientRect().width);
+        };
         const pad = (cell: HTMLTableCellElement): number => {
             const style = getComputedStyle(cell);
             return Math.ceil(
@@ -382,7 +387,7 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
                 const word = text
                     .split(/\s+/)
                     .reduce(
-                        (wide, part) => Math.max(wide, part.length > 0 ? textWidth(part) : 0),
+                        (wide, part) => Math.max(wide, part.length > 0 ? wordWidth(part) : 0),
                         0,
                     );
                 maxWidths[index] = Math.max(maxWidths[index] ?? 0, full);
@@ -397,17 +402,7 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
         }
         this.node.style.width = frameWidth;
         this.node.style.maxWidth = frameMax;
-        const sumMax = maxWidths.reduce((sum, width) => sum + width, 0);
-        const sizes = maxWidths.slice();
-        if (sumMax > available) {
-            const widest = maxWidths.reduce(
-                (best, width, index) => (width > (maxWidths[best] ?? 0) ? index : best),
-                0,
-            );
-            const others = sumMax - (maxWidths[widest] ?? 0);
-            const floor = minWidths[widest] ?? 1;
-            sizes[widest] = Math.max(floor, available - others);
-        }
+        const sizes = fitColumnWidths(maxWidths, minWidths, available);
         const total = sizes.reduce((sum, width) => sum + width, 0);
         table.style.tableLayout = "fixed";
         table.style.width = `${Math.max(1, Math.min(available, total))}px`;

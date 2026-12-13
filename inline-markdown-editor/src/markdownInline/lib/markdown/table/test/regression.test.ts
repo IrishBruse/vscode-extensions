@@ -279,4 +279,99 @@ describe("table layout", () => {
         expect(Math.abs(report.endRight - report.tableRight)).toBeLessThan(1);
         expect(report.endRight).toBeLessThanOrEqual(report.linesRight);
     });
+
+    it("keeps every column inside the editor when several columns are wide", async () => {
+        await page.setViewportSize({ width: 720, height: 800 });
+        await page.evaluate(() => {
+            const api = (
+                window as unknown as {
+                    __inlineMarkdown: {
+                        setDocument(text: string): void;
+                        setCursor(offset: number): void;
+                    };
+                }
+            ).__inlineMarkdown;
+            api.setDocument(
+                [
+                    "Keep the caret here while reading.",
+                    "",
+                    "| Path | Cursor harness | Grok harness |",
+                    "| --- | --- | --- |",
+                    "| `.mdc` with `globs`, `alwaysApply` false | Body attaches when a matching file is in context. | Pointer only: the description, the globs, and the path. Globs are not matched against edited files. The model reads the file when the rule applies. |",
+                    "| Plain `.md` in `.cursor/rules/` | Ignored. Use `AGENTS.md` for plain markdown. | Loaded whole, frontmatter included, when Cursor compatibility rules are on. |",
+                    "",
+                ].join("\n"),
+            );
+            api.setCursor(0);
+        });
+        await page.waitForFunction(() => {
+            const cell = [...document.querySelectorAll(".inline-md-table td")].find((entry) =>
+                (entry.textContent ?? "").includes("compatibility"),
+            );
+            const box = cell?.getBoundingClientRect();
+            return (box?.height ?? 0) > 8 && (box?.width ?? 0) > 8;
+        });
+        const report = await page.evaluate(() => {
+            const lines = document.querySelector("#editor .view-lines")?.getBoundingClientRect();
+            const table = document.querySelector(".inline-md-table table")?.getBoundingClientRect();
+            const wordBox = (needle: string) => {
+                const cell = [
+                    ...document.querySelectorAll(".inline-md-table th, .inline-md-table td"),
+                ].find((entry) => (entry.textContent ?? "").includes(needle));
+                if (!(cell instanceof HTMLElement)) {
+                    return undefined;
+                }
+                const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+                let node = walker.nextNode();
+                while (node) {
+                    const value = node.textContent ?? "";
+                    const index = value.indexOf(needle);
+                    if (index >= 0) {
+                        const range = document.createRange();
+                        range.setStart(node, index);
+                        range.setEnd(node, index + needle.length);
+                        const rects = [...range.getClientRects()];
+                        return {
+                            parts: rects.length,
+                            right: Math.max(...rects.map((rect) => rect.right)),
+                        };
+                    }
+                    node = walker.nextNode();
+                }
+                return undefined;
+            };
+            const cells = [
+                ...document.querySelectorAll(".inline-md-table th, .inline-md-table td"),
+            ].map((cell) => {
+                const box = cell.getBoundingClientRect();
+                const range = document.createRange();
+                range.selectNodeContents(cell);
+                const rects = [...range.getClientRects()];
+                return {
+                    right: box.right,
+                    textRight: rects.reduce((edge, rect) => Math.max(edge, rect.right), 0),
+                    scrollWidth: cell instanceof HTMLElement ? cell.scrollWidth : 0,
+                    clientWidth: cell instanceof HTMLElement ? cell.clientWidth : 0,
+                };
+            });
+            return {
+                linesRight: lines?.right ?? 0,
+                tableRight: table?.right ?? 0,
+                cells,
+                alwaysApply: wordBox("alwaysApply"),
+                compatibility: wordBox("compatibility"),
+            };
+        });
+        expect(report.tableRight).toBeLessThanOrEqual(report.linesRight + 1);
+        expect(report.cells.length).toBeGreaterThan(0);
+        for (const cell of report.cells) {
+            expect(cell.right).toBeLessThanOrEqual(report.linesRight + 1);
+            expect(cell.textRight).toBeLessThanOrEqual(cell.right + 1);
+            expect(cell.scrollWidth).toBeLessThanOrEqual(cell.clientWidth + 1);
+        }
+        expect(report.alwaysApply?.parts).toBe(1);
+        expect(report.compatibility?.parts).toBe(1);
+        expect(report.alwaysApply?.right ?? 0).toBeLessThanOrEqual(report.linesRight + 1);
+        expect(report.compatibility?.right ?? 0).toBeLessThanOrEqual(report.linesRight + 1);
+    });
 });
