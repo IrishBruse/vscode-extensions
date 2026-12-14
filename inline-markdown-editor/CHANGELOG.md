@@ -5,6 +5,7 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+- **Change**: A Markdown file opens in the inline editor, including a diff and a git history view.
 - **Fix**: The list bullet sits in the vertical center of its line.
 - **Fix**: The space between list items is smaller, and a text selection stays steady across that space.
 - **Fix**: The line under a table header sits in the middle of its row.

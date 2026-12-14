@@ -30,9 +30,11 @@ import {
     type DiffPaint,
 } from "../lib/diff/lineChanges";
 import {
-    openMarkdownWithRawEditor,
-    shouldUseMarkdownCustomEditor,
-} from "./shouldUseMarkdownCustomEditor";
+    hasStandaloneMarkdownTab,
+    markdownDiffPeer,
+    sameMarkdownResource,
+} from "./markdownDiffPeer";
+import { isDirectMarkdownEditUri } from "./shouldUseMarkdownCustomEditor";
 import {
     FAST_OPEN_MAX_CHARS,
     isSkillMarkdownPath,
@@ -166,6 +168,31 @@ function fastOpenDocument(document: TextDocument): { content: string; complete: 
     return { content: prefixMarkdownForFastOpen(probe), complete: false };
 }
 
+function textForUri(uri: Uri): string | undefined {
+    for (const document of workspace.textDocuments ?? []) {
+        if (sameMarkdownResource(document.uri, uri)) {
+            return document.getText();
+        }
+    }
+    return undefined;
+}
+
+function diffPaintFor(
+    document: TextDocument,
+    peer: { readonly role: "original" | "modified"; readonly other: Uri },
+): DiffPaint | undefined {
+    const otherText = textForUri(peer.other);
+    if (otherText === undefined) {
+        return undefined;
+    }
+    const ownText = document.getText();
+    const changes = textLineChanges(
+        peer.role === "original" ? ownText : otherText,
+        peer.role === "modified" ? ownText : otherText,
+    );
+    return peer.role === "original" ? paintForOriginal(changes) : paintForModified(changes, false);
+}
+
 function fragmentFromHref(href: string): string | undefined {
     const hashIndex = href.indexOf("#");
     if (hashIndex < 0) {
@@ -233,26 +260,19 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
     async resolveCustomTextEditor(
         document: TextDocument,
         webviewPanel: WebviewPanel,
-        _token: CancellationToken,
+        token: CancellationToken,
     ): Promise<void> {
-        let released = false;
-        const releaseIfNotEditor = async () => {
-            if (released || shouldUseMarkdownCustomEditor(document.uri)) {
-                return false;
-            }
-            released = true;
-            await openMarkdownWithRawEditor(document.uri, webviewPanel.viewColumn);
-            webviewPanel.dispose();
-            return true;
-        };
-        if (await releaseIfNotEditor()) {
+        if (token.isCancellationRequested) {
             return;
         }
-
+        const peer = hasStandaloneMarkdownTab(document.uri)
+            ? undefined
+            : markdownDiffPeer(document.uri);
         this.openEditor(document, webviewPanel, {
-            readOnly: false,
+            readOnly: peer?.role === "original" || !isDirectMarkdownEditUri(document.uri),
             scrollSync: false,
-            releaseIfNotEditor,
+            alsoWatch: peer?.other,
+            diff: peer ? () => diffPaintFor(document, peer) : undefined,
         });
     }
 
@@ -267,9 +287,9 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
         const changes = () =>
             textLineChanges(documents.original.getText(), documents.modified.getText());
         this.openEditor(documents.modified, webviewPanel, {
-            readOnly: false,
+            readOnly: !isDirectMarkdownEditUri(documents.modified.uri),
             scrollSync: false,
-            alsoWatch: documents.original,
+            alsoWatch: documents.original.uri,
             diff: () => paintForModified(changes(), true),
         });
     }
@@ -310,16 +330,16 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
         sides.original = this.openEditor(documents.original, webviewPanels.original, {
             readOnly: true,
             scrollSync: true,
-            alsoWatch: documents.modified,
+            alsoWatch: documents.modified.uri,
             diff: () => paintForOriginal(changes()),
             onScroll: (line) => {
                 relay("original", line);
             },
         });
         sides.modified = this.openEditor(documents.modified, webviewPanels.modified, {
-            readOnly: false,
+            readOnly: !isDirectMarkdownEditUri(documents.modified.uri),
             scrollSync: true,
-            alsoWatch: documents.original,
+            alsoWatch: documents.original.uri,
             diff: () => paintForModified(changes(), false),
             onScroll: (line) => {
                 relay("modified", line);
@@ -333,10 +353,9 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
         options: {
             readonly readOnly: boolean;
             readonly scrollSync: boolean;
-            readonly diff?: () => DiffPaint;
-            readonly alsoWatch?: TextDocument;
+            readonly diff?: () => DiffPaint | undefined;
+            readonly alsoWatch?: Uri;
             readonly onScroll?: (line: number) => void;
-            readonly releaseIfNotEditor?: () => Promise<boolean>;
         },
     ): { reveal(line: number): void } {
         const mediaRoot = Uri.joinPath(this.context.extensionUri, "media", "markdownInline");
@@ -382,13 +401,6 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
 
         renderHtml();
 
-        const releaseTimers = options.releaseIfNotEditor
-            ? [0, 50, 200].map((delay) =>
-                  setTimeout(() => {
-                      void options.releaseIfNotEditor?.();
-                  }, delay),
-              )
-            : [];
         const documentUriKey = document.uri.toString();
         webviewRevealByDocumentUri.set(documentUriKey, (line) => {
             void editorWebview.postMessage({ type: "reveal", line });
@@ -398,18 +410,8 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
             {
                 dispose: () => {
                     webviewRevealByDocumentUri.delete(documentUriKey);
-                    for (const timer of releaseTimers) {
-                        clearTimeout(timer);
-                    }
                 },
             },
-            ...(options.releaseIfNotEditor
-                ? [
-                      window.tabGroups.onDidChangeTabs(() => {
-                          void options.releaseIfNotEditor?.();
-                      }),
-                  ]
-                : []),
             workspace.onDidChangeConfiguration((event) => {
                 if (!event.affectsConfiguration("markdownInlineEditor.listItemGap")) {
                     return;
@@ -432,10 +434,11 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                     case "ready": {
                         webviewReady = true;
                         if (htmlContentIsPrefix || message.documentVersion !== document.version) {
+                            const paint = options.diff?.();
                             await editorWebview.postMessage({
                                 type: "update",
                                 content: document.getText(),
-                                diff: options.diff?.(),
+                                ...(paint ? { diff: paint } : {}),
                             });
                         }
                         break;
@@ -517,24 +520,31 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                 }
             }),
             workspace.onDidChangeTextDocument((event) => {
-                const uri = event.document.uri.toString();
-                const own = uri === document.uri.toString();
-                const peer = options.alsoWatch ? uri === options.alsoWatch.uri.toString() : false;
-                if ((!own && !peer) || (own && isUpdatingFromWebview) || !webviewReady) {
+                const own = sameMarkdownResource(event.document.uri, document.uri);
+                const peer = options.alsoWatch
+                    ? sameMarkdownResource(event.document.uri, options.alsoWatch)
+                    : false;
+                if ((!own && !peer) || !webviewReady) {
+                    return;
+                }
+                const paint = options.diff?.();
+                if (own && isUpdatingFromWebview) {
+                    if (paint) {
+                        void editorWebview.postMessage({ type: "diff", diff: paint });
+                    }
                     return;
                 }
                 if (own) {
                     void editorWebview.postMessage({
                         type: "update",
                         content: document.getText(),
-                        diff: options.diff?.(),
+                        ...(paint ? { diff: paint } : {}),
                     });
                     return;
                 }
-                void editorWebview.postMessage({
-                    type: "diff",
-                    diff: options.diff?.(),
-                });
+                if (paint) {
+                    void editorWebview.postMessage({ type: "diff", diff: paint });
+                }
             }),
             webviewPanel.onDidDispose(() => {
                 for (const disposable of disposables) {

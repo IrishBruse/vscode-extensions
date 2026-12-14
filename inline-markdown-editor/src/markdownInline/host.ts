@@ -4,7 +4,4 @@ export {
     registerMarkdownInlineEditor,
 } from "./host/MarkdownInlineProvider";
 export { getActiveMarkdownUri, isMarkdownUri } from "./host/getActiveMarkdownUri";
-export {
-    openMarkdownWithRawEditor,
-    shouldUseMarkdownCustomEditor,
-} from "./host/shouldUseMarkdownCustomEditor";
+export { shouldUseMarkdownCustomEditor } from "./host/shouldUseMarkdownCustomEditor";

@@ -1,4 +1,4 @@
-import { TabInputCustom, TabInputText, Uri, window } from "vscode";
+import { TabInputCustom, TabInputText, TabInputTextDiff, Uri, window } from "vscode";
 import { MARKDOWN_INLINE_VIEW_TYPE } from "./MarkdownInlineProvider";
 
 export function isMarkdownUri(uri: Uri): boolean {
@@ -15,6 +15,15 @@ export function getActiveMarkdownUri(): Uri | undefined {
 
     if (input instanceof TabInputText && isMarkdownUri(input.uri)) {
         return input.uri;
+    }
+
+    if (input instanceof TabInputTextDiff) {
+        if (isMarkdownUri(input.modified)) {
+            return input.modified;
+        }
+        if (isMarkdownUri(input.original)) {
+            return input.original;
+        }
     }
 
     const editor = window.activeTextEditor;

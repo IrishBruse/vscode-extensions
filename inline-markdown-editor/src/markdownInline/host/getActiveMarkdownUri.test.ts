@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { TabInputCustom, TabInputText, Uri, window } from "vscode";
+import { TabInputCustom, TabInputText, TabInputTextDiff, Uri, window } from "vscode";
 import { MARKDOWN_INLINE_VIEW_TYPE } from "./MarkdownInlineProvider";
 import { getActiveMarkdownUri, isMarkdownUri } from "./getActiveMarkdownUri";
 
@@ -34,6 +34,14 @@ describe("markdownInline/host/getActiveMarkdownUri", () => {
             setActiveTab({ input: new TabInputText(uri) });
 
             expect(getActiveMarkdownUri()?.fsPath).toBe(uri.fsPath);
+        });
+
+        it("returns the modified markdown file from a diff tab", () => {
+            const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+            const modified = Uri.file("/proj/readme.md");
+            setActiveTab({ input: new TabInputTextDiff(original, modified) });
+
+            expect(getActiveMarkdownUri()?.fsPath).toBe(modified.fsPath);
         });
 
         it("falls back to the active text editor", () => {

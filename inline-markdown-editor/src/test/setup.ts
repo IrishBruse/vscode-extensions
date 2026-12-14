@@ -115,6 +115,12 @@ vi.mock("vscode", () => ({
             public readonly viewType: string,
         ) {}
     },
+    TabInputTextDiff: class {
+        constructor(
+            public readonly original: Uri,
+            public readonly modified: Uri,
+        ) {}
+    },
     ViewColumn: {
         Beside: 2,
         Active: 1,

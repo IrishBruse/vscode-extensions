@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
     commands,
+    TabInputText,
     Uri,
     window,
     workspace,
@@ -17,6 +18,55 @@ const mutableWorkspace = workspace as unknown as {
     textDocuments: { uri: unknown; getText: () => string }[];
 };
 
+function bootFrom(html: string): {
+    readonly: boolean;
+    content: string;
+    diff?: { kind: string; lines: number[] };
+} {
+    const match = /id="inline-md-state" content="([^"]*)"/.exec(html);
+    if (!match?.[1]) {
+        throw new Error("Missing editor state");
+    }
+    return JSON.parse(decodeURIComponent(match[1])) as {
+        readonly: boolean;
+        content: string;
+        diff?: { kind: string; lines: number[] };
+    };
+}
+
+function textDocument(uri: Uri, text: string): TextDocument {
+    return {
+        uri,
+        version: 1,
+        lineCount: 1,
+        getText: () => text,
+        lineAt: () => ({ range: { end: { line: 0, character: text.length } } }),
+        offsetAt: () => text.length,
+    } as unknown as TextDocument;
+}
+
+function panel(): { html: string[]; dispose: ReturnType<typeof vi.fn>; view: WebviewPanel } {
+    const html: string[] = [];
+    const dispose = vi.fn();
+    const view = {
+        viewColumn: 1,
+        active: true,
+        dispose,
+        onDidDispose: vi.fn(() => ({ dispose: vi.fn() })),
+        webview: {
+            options: {},
+            cspSource: "csp",
+            asWebviewUri: () => ({ toString: () => "vscode-webview://editor" }),
+            set html(value: string) {
+                html.push(value);
+            },
+            onDidReceiveMessage: vi.fn(() => ({ dispose: vi.fn() })),
+            postMessage: vi.fn(),
+        },
+    };
+    return { html, dispose, view: view as unknown as WebviewPanel };
+}
+
 describe("MarkdownInlineProvider git open", () => {
     beforeEach(() => {
         mutableWindow.tabGroups.all = [];
@@ -24,41 +74,110 @@ describe("MarkdownInlineProvider git open", () => {
         vi.mocked(commands.executeCommand).mockClear();
     });
 
-    it("reopens a changed git diff side as the default editor and does not render", async () => {
+    it("keeps a changed git diff in the inline editor and paints the edit", async () => {
+        const modified = Uri.file("/proj/readme.md");
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const modifiedDocument = textDocument(modified, "work\n");
+        mutableWorkspace.textDocuments = [
+            { uri: modified, getText: () => "work\n" },
+            { uri: original, getText: () => "head\n" },
+        ];
+        mutableWindow.tabGroups.all = [{ tabs: [{ input: { original, modified } }] }];
+        const opened = panel();
+
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(modifiedDocument, opened.view, {
+            isCancellationRequested: false,
+            onCancellationRequested: vi.fn(),
+        });
+
+        const boot = bootFrom(opened.html[0] ?? "");
+        expect(boot.readonly).toBe(false);
+        expect(boot.content).toContain("work");
+        expect(boot.diff?.kind).toBe("added");
+        expect(boot.diff?.lines).toEqual([0]);
+        expect(opened.dispose).not.toHaveBeenCalled();
+        expect(commands.executeCommand).not.toHaveBeenCalled();
+    });
+
+    it("keeps the original side of a diff read-only", async () => {
         const modified = Uri.file("/proj/readme.md");
         const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
         mutableWorkspace.textDocuments = [
-            { uri: modified, getText: () => "work" },
-            { uri: original, getText: () => "head" },
+            { uri: modified, getText: () => "work\n" },
+            { uri: original, getText: () => "head\n" },
         ];
         mutableWindow.tabGroups.all = [{ tabs: [{ input: { original, modified } }] }];
+        const opened = panel();
 
-        const html: string[] = [];
-        const panel = {
-            viewColumn: 1,
-            dispose: vi.fn(),
-            webview: {
-                set html(value: string) {
-                    html.push(value);
-                },
-            },
-        };
-
-        await new MarkdownInlineProvider({} as ExtensionContext).resolveCustomTextEditor(
-            { uri: modified } as TextDocument,
-            panel as unknown as WebviewPanel,
-            { isCancellationRequested: false, onCancellationRequested: vi.fn() },
-        );
-
-        expect(html).toEqual([]);
-        expect(panel.dispose).toHaveBeenCalledOnce();
-        expect(commands.executeCommand).toHaveBeenCalledWith(
-            "vscode.openWith",
-            modified,
-            "default",
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(
+            textDocument(original, "head\n"),
+            opened.view,
             {
-                viewColumn: 1,
+                isCancellationRequested: false,
+                onCancellationRequested: vi.fn(),
             },
         );
+
+        const boot = bootFrom(opened.html[0] ?? "");
+        expect(boot.readonly).toBe(true);
+        expect(boot.diff?.kind).toBe("removed");
+        expect(commands.executeCommand).not.toHaveBeenCalled();
+    });
+
+    it("opens a git history file in the inline editor as read-only", async () => {
+        const uri = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const opened = panel();
+
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(textDocument(uri, "head\n"), opened.view, {
+            isCancellationRequested: false,
+            onCancellationRequested: vi.fn(),
+        });
+
+        const boot = bootFrom(opened.html[0] ?? "");
+        expect(boot.readonly).toBe(true);
+        expect(boot.content).toContain("head");
+        expect(boot.diff).toBeUndefined();
+        expect(opened.dispose).not.toHaveBeenCalled();
+        expect(commands.executeCommand).not.toHaveBeenCalled();
+    });
+
+    it("leaves a normal editor unmarked when that file is also open as its own tab", async () => {
+        const modified = Uri.file("/proj/readme.md");
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        mutableWorkspace.textDocuments = [
+            { uri: modified, getText: () => "work\n" },
+            { uri: original, getText: () => "head\n" },
+        ];
+        mutableWindow.tabGroups.all = [
+            {
+                tabs: [
+                    { input: new TabInputText(modified) },
+                    { input: { original, modified } },
+                ],
+            },
+        ];
+        const opened = panel();
+
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(
+            textDocument(modified, "work\n"),
+            opened.view,
+            {
+                isCancellationRequested: false,
+                onCancellationRequested: vi.fn(),
+            },
+        );
+
+        const boot = bootFrom(opened.html[0] ?? "");
+        expect(boot.readonly).toBe(false);
+        expect(boot.diff).toBeUndefined();
+        expect(commands.executeCommand).not.toHaveBeenCalled();
     });
 });

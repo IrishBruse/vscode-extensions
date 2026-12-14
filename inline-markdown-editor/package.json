@@ -112,7 +112,10 @@
                         "filenamePattern": "*.md"
                     }
                 ],
-                "priority": "option"
+                "priority": {
+                    "textEditor": "default",
+                    "diffEditor": "default"
+                }
             }
         ],
         "commands": [
@@ -133,7 +136,7 @@
             "editor/title": [
                 {
                     "command": "inline-markdown-editor.openMarkdownInline",
-                    "when": "resourceExtname == .md && !inDiffEditor && resourceScheme != git && activeCustomEditorId != 'inline-markdown-editor.markdownInline'",
+                    "when": "resourceExtname == .md && activeCustomEditorId != 'inline-markdown-editor.markdownInline'",
                     "group": "navigation"
                 },
                 {

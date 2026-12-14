@@ -18,13 +18,12 @@ _Headings, lists, tables, and code fences in preview mode._
 
 1. Install the extension.
 2. Open a `.md` file.
-3. Choose **Reopen Editor With... → Inline Markdown Editor**, or use the title-bar **Inline Markdown Editor** action.
-4. Click text to edit source where you need it.
-5. Use **Open Text Editor** in the title bar to switch back to the stock editor.
+3. Click text to edit source where you need it.
+4. Use **Open Text Editor** in the title bar when you want the stock editor.
 
-The custom editor is optional.
-It is not the default for Markdown.
-A git diff can reopen with this editor in the inline view or the side-by-side view.
+Markdown files open in this editor.
+A diff opens here too, in the inline view or the side-by-side view.
+A git history file opens here as a read-only document.
 
 ## Features
 
