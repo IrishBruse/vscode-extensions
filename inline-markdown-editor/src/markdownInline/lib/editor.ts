@@ -9,11 +9,15 @@ import {
     readEditorFontSize,
 } from "./monaco";
 import { cachedScopes, fullPaintLineLimit } from "./document/scopeCache";
+import { documentReplaceKind } from "./documentReplace";
+import { beginTwoPhaseOpen } from "./editorBoot";
 import { createLargeDocumentFit } from "./editorFit";
 import { markdownFrontMatterLanguageId, readFrontMatter, skillMarkdownLanguageId } from "./skill";
 import type { Scope } from "./document/types";
 import type { DiffPaint } from "./diff/lineChanges";
 import { tryRevealHeadingFragment } from "./markdown/link/fragment";
+
+const largeDocStopRenderingLineAfter = 10_000;
 
 export interface InlineEdit {
     start: number;
@@ -184,6 +188,7 @@ export function mountInlineEditor(
         wrappingIndent: "same",
         wrappingStrategy: largeDocument ? "simple" : "advanced",
         scrollBeyondLastColumn: 0,
+        stopRenderingLineAfter: largeDocument ? largeDocStopRenderingLineAfter : -1,
         lineNumbers: "on",
         glyphMargin: false,
         folding: false,
@@ -296,7 +301,7 @@ export function mountInlineEditor(
         refreshing = true;
         try {
             const currentModel = editor.getModel();
-            if (currentModel) {
+            if (currentModel && currentModel.getLineCount() <= fullPaintLineLimit) {
                 const nextLanguage = languageFor(currentModel.getValue());
                 if (currentModel.getLanguageId() !== nextLanguage) {
                     monaco.editor.setModelLanguage(currentModel, nextLanguage);
@@ -860,17 +865,12 @@ export function mountInlineEditor(
     );
     resizeObserver.observe(parent);
 
-    if (model.getLineCount() > fullPaintLineLimit) {
-        fitNow();
-        requestAnimationFrame(() => {
-            refresh();
-            scheduleInitialReveal();
-        });
-    } else {
-        refresh();
-        fitNow();
-        scheduleInitialReveal();
-    }
+    beginTwoPhaseOpen({
+        fitNow,
+        reveal: scheduleInitialReveal,
+        refresh,
+        fitContent,
+    });
     placeFindWidget();
 
     const diffDecorations = editor.createDecorationsCollection();
@@ -1126,6 +1126,7 @@ export function mountInlineEditor(
                 editor.updateOptions({
                     wrappingStrategy: "simple",
                     allowVariableLineHeights: false,
+                    stopRenderingLineAfter: largeDocStopRenderingLineAfter,
                     scrollbar: editorScrollbar,
                 });
             }
@@ -1143,7 +1144,23 @@ export function mountInlineEditor(
             applyingHostUpdate = true;
             try {
                 model.setEOL(endOfLine(text));
-                model.setValue(text);
+                const next = documentReplaceKind(current, text);
+                if (next.kind === "append") {
+                    const at = model.getPositionAt(current.length);
+                    model.pushEditOperations(
+                        [],
+                        [
+                            {
+                                range: monaco.Range.fromPositions(at, at),
+                                text: next.suffix,
+                                forceMoveMarkers: true,
+                            },
+                        ],
+                        () => null,
+                    );
+                } else {
+                    model.setValue(text);
+                }
                 const length = text.length;
                 const start = model.getPositionAt(Math.max(0, Math.min(anchor, length)));
                 const end = model.getPositionAt(Math.max(0, Math.min(head, length)));

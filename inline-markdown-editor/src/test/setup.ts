@@ -40,6 +40,7 @@ vi.mock("vscode", () => ({
             all: [],
             activeTabGroup: { activeTab: undefined },
             onDidChangeTabs: vi.fn().mockReturnValue({ dispose: vi.fn() }),
+            onDidChangeTabGroups: vi.fn().mockReturnValue({ dispose: vi.fn() }),
         },
         onDidChangeActiveColorTheme: vi.fn().mockReturnValue({ dispose: vi.fn() }),
     },

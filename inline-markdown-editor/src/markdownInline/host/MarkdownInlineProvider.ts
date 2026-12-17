@@ -41,6 +41,7 @@ import {
     prefixMarkdownForFastOpen,
 } from "./webviewInitialState";
 import { lineForHeadingFragment } from "../lib/markdown/link/fragment";
+import { noteOpenInlineMarkdownDocument } from "./openInlineMarkdownDocuments";
 
 export const MARKDOWN_INLINE_VIEW_TYPE = "inline-markdown-editor.markdownInline";
 
@@ -412,6 +413,7 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                     webviewRevealByDocumentUri.delete(documentUriKey);
                 },
             },
+            noteOpenInlineMarkdownDocument(document.uri),
             workspace.onDidChangeConfiguration((event) => {
                 if (!event.affectsConfiguration("markdownInlineEditor.listItemGap")) {
                     return;

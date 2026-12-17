@@ -5,6 +5,18 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+## 0.8.2
+
+- **Fix**: The title bar shows Open Text Editor while the inline markdown editor is open, including a markdown diff.
+
+## 0.8.1
+
+- **Fix**: A markdown file shows the editor before inline formatting finishes painting.
+- **Fix**: After a fast open, growing the document to the full file no longer rebuilds the whole Monaco model.
+- **Fix**: A large markdown file keeps parse windows bounded, including an unclosed fence near the start.
+
+## 0.8.0
+
 - **Change**: A Markdown file opens in the inline editor, including a diff and a git history view.
 - **Fix**: The list bullet sits in the vertical center of its line.
 - **Fix**: The space between list items is smaller, and a text selection stays steady across that space.

@@ -1,4 +1,5 @@
-import { blockSafeParseSpan, type ParseNeed } from "./parseWindow";
+import { paintWindowMargin } from "./paintWindow";
+import { blockSafeParseSpan, computeLineStarts, lineCountOf, type ParseNeed } from "./parseWindow";
 import { parseScopes, parseScopesRange } from "./scopes";
 import type { Scope, TextRange } from "./types";
 
@@ -23,11 +24,26 @@ interface CacheRecord {
     scopes: readonly Scope[];
     covered: readonly TextRange[];
     segments: Segment[] | undefined;
+    lineStarts: number[] | undefined;
 }
 
 const entries = new Map<string, CacheRecord>();
 
-function lineNumberAt(source: string, offset: number): number {
+function lineNumberAt(source: string, offset: number, starts?: readonly number[]): number {
+    if (starts && starts.length > 0) {
+        let low = 0;
+        let high = starts.length - 1;
+        while (low < high) {
+            const mid = Math.ceil((low + high + 1) / 2);
+            const at = starts[mid] ?? 0;
+            if (at <= offset) {
+                low = mid;
+            } else {
+                high = mid - 1;
+            }
+        }
+        return low + 1;
+    }
     let line = 1;
     const end = Math.min(Math.max(0, offset), source.length);
     for (let index = 0; index < end; index += 1) {
@@ -81,8 +97,27 @@ function mergeScopes(segments: readonly Segment[]): Scope[] {
     return merged;
 }
 
+function ensureLineStarts(entry: CacheRecord): number[] {
+    if (entry.lineStarts === undefined) {
+        entry.lineStarts = computeLineStarts(entry.text);
+    }
+    return entry.lineStarts;
+}
+
+function headNeed(text: string, starts: readonly number[], lineCount: number): ParseNeed {
+    const endLine = Math.min(lineCount, Math.max(1, paintWindowMargin));
+    return {
+        startLine: 1,
+        endLine,
+        startOffset: 0,
+        endOffset: starts[endLine] ?? text.length,
+        lineCount,
+    };
+}
+
 function ensureWindow(entry: CacheRecord, need: ParseNeed): ScopeEntry {
-    const span = blockSafeParseSpan(entry.text, need);
+    const starts = ensureLineStarts(entry);
+    const span = blockSafeParseSpan(entry.text, need, starts);
     const segments = entry.segments ?? [];
     for (const gap of uncovered(segments, span.startOffset, span.endOffset)) {
         if (gap.end <= gap.start) {
@@ -95,7 +130,7 @@ function ensureWindow(entry: CacheRecord, need: ParseNeed): ScopeEntry {
                 entry.text,
                 gap.start,
                 gap.end,
-                lineNumberAt(entry.text, gap.start),
+                lineNumberAt(entry.text, gap.start, starts),
             ),
         });
     }
@@ -109,6 +144,17 @@ function ensureWindow(entry: CacheRecord, need: ParseNeed): ScopeEntry {
     }));
     entry.scopes = mergeScopes(segments);
     return entry;
+}
+
+function windowedEntry(version: number, text: string): CacheRecord {
+    return {
+        version,
+        text,
+        scopes: [],
+        covered: [],
+        segments: [],
+        lineStarts: undefined,
+    };
 }
 
 export function cachedScopes(
@@ -125,26 +171,30 @@ export function cachedScopes(
         return ensureWindow(found, need);
     }
     const text = read();
-    if (!need || need.lineCount <= fullPaintLineLimit) {
-        const entry: CacheRecord = {
-            version,
-            text,
-            scopes: parseScopes(text),
-            covered: [{ start: 0, end: text.length }],
-            segments: undefined,
-        };
+    if (need && need.lineCount > fullPaintLineLimit) {
+        const entry = windowedEntry(version, text);
         entries.set(key, entry);
-        return entry;
+        return ensureWindow(entry, need);
+    }
+    const starts = computeLineStarts(text);
+    const lineCount = lineCountOf(text, starts);
+    if (lineCount > fullPaintLineLimit) {
+        const windowNeed = need ?? headNeed(text, starts, lineCount);
+        const entry = windowedEntry(version, text);
+        entry.lineStarts = starts;
+        entries.set(key, entry);
+        return ensureWindow(entry, windowNeed);
     }
     const entry: CacheRecord = {
         version,
         text,
-        scopes: [],
-        covered: [],
-        segments: [],
+        scopes: parseScopes(text),
+        covered: [{ start: 0, end: text.length }],
+        segments: undefined,
+        lineStarts: undefined,
     };
     entries.set(key, entry);
-    return ensureWindow(entry, need);
+    return entry;
 }
 
 export function releaseScopes(key: string): void {

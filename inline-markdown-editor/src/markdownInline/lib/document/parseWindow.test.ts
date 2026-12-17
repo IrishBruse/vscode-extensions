@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
-import { blockSafeParseSpan } from "./parseWindow";
+import {
+    blockSafeParseSpan,
+    computeLineStarts,
+    lineCountOf,
+    parseExpandMaxExtraLines,
+} from "./parseWindow";
 import { parseScopesRange } from "./scopes";
 
 describe("blockSafeParseSpan", () => {
@@ -36,5 +41,31 @@ describe("blockSafeParseSpan", () => {
         expect(slice).not.toContain("intro");
         const scopes = parseScopesRange(source, span.startOffset, span.endOffset, 2);
         expect(scopes.some((scope) => scope.kind === "table")).toBe(true);
+    });
+
+    it("caps an unclosed fence instead of growing to EOF", () => {
+        const body = Array.from(
+            { length: parseExpandMaxExtraLines + 500 },
+            (_, index) => `line ${index}`,
+        );
+        const source = "```\n" + body.join("\n") + "\nTAIL_MARKER\n";
+        const starts = computeLineStarts(source);
+        const lineCount = lineCountOf(source, starts);
+        const span = blockSafeParseSpan(
+            source,
+            {
+                startLine: 1,
+                endLine: 2,
+                startOffset: 0,
+                endOffset: starts[2] ?? source.length,
+                lineCount,
+            },
+            starts,
+        );
+        expect(span.endOffset).toBeLessThan(source.length);
+        expect(source.slice(span.startOffset, span.endOffset)).not.toContain("TAIL_MARKER");
+        const endIndex = starts.findIndex((offset, index) => index > 0 && offset >= span.endOffset);
+        const endLine = endIndex === -1 ? starts.length : endIndex;
+        expect(endLine).toBeLessThanOrEqual(2 + parseExpandMaxExtraLines);
     });
 });

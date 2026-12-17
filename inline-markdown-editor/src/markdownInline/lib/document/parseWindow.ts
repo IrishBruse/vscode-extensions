@@ -11,7 +11,10 @@ export interface ParseSpan {
     readonly endOffset: number;
 }
 
-function lineStarts(source: string): number[] {
+/** Extra lines an open fence or table may grow past the requested end. */
+export const parseExpandMaxExtraLines = 4000;
+
+export function computeLineStarts(source: string): number[] {
     const starts = [0];
     for (let index = 0; index < source.length; index += 1) {
         if (source.charCodeAt(index) === 10) {
@@ -21,7 +24,7 @@ function lineStarts(source: string): number[] {
     return starts;
 }
 
-function lineCountOf(source: string, starts: readonly number[]): number {
+export function lineCountOf(source: string, starts: readonly number[]): number {
     if (source.length === 0) {
         return 1;
     }
@@ -157,7 +160,8 @@ function expandEnd(
             }
         }
         if (open) {
-            for (let cursor = line + 1; cursor <= lastLine; cursor += 1) {
+            const budgetEnd = Math.min(lastLine, line + parseExpandMaxExtraLines);
+            for (let cursor = line + 1; cursor <= budgetEnd; cursor += 1) {
                 line = cursor;
                 const fence = readFence(lineText(source, starts, cursor));
                 if (fence?.closeOnly && fence.char === open.char && fence.size >= open.size) {
@@ -166,14 +170,18 @@ function expandEnd(
             }
         }
     }
-    while (line < lastLine && isTableLine(lineText(source, starts, line + 1))) {
+    const tableBudget = Math.min(lastLine, line + parseExpandMaxExtraLines);
+    while (line < tableBudget && isTableLine(lineText(source, starts, line + 1))) {
         line += 1;
     }
     return line;
 }
 
-export function blockSafeParseSpan(source: string, need: ParseNeed): ParseSpan {
-    const starts = lineStarts(source);
+export function blockSafeParseSpan(
+    source: string,
+    need: ParseNeed,
+    starts: readonly number[] = computeLineStarts(source),
+): ParseSpan {
     const lastLine = lineCountOf(source, starts);
     const startLine = expandStart(source, starts, Math.min(lastLine, Math.max(1, need.startLine)));
     const endLine = expandEnd(

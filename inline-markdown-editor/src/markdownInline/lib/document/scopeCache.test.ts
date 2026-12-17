@@ -87,4 +87,14 @@ describe("cachedScopes", () => {
         expect(tokenized.values.every((value) => !value.includes("# Hello"))).toBe(true);
         expect(tokenized.values.some((value) => value.includes("UNIQUE_TAIL_MARKER"))).toBe(true);
     });
+
+    it("windows a large document when need is omitted", () => {
+        const text = largeDocument();
+        const read = vi.fn(() => text);
+        const head = cachedScopes("doc", 1, read);
+        expect(tokenized.values.length).toBeGreaterThan(0);
+        expect(tokenized.values.every((value) => !value.includes("UNIQUE_TAIL_MARKER"))).toBe(true);
+        expect(head.scopes.some((scope) => scope.kind === "heading")).toBe(true);
+        expect(head.covered.some((range) => range.end < text.length)).toBe(true);
+    });
 });

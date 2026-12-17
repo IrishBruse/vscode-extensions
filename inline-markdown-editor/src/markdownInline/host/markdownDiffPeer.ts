@@ -1,4 +1,4 @@
-import { TabInputCustom, TabInputText, Uri, window } from "vscode";
+import { TabInputCustom, TabInputText, TabInputTextDiff, Uri, window } from "vscode";
 
 export interface MarkdownDiffPeer {
     readonly role: "original" | "modified";
@@ -48,6 +48,23 @@ function collectPairs(input: unknown, into: DiffPair[]): void {
             collectPairs(resource, into);
         }
     }
+}
+
+/** URIs shown by a tab input, including text/custom tabs and diff/merge pairs. */
+export function urisFromTabInput(input: unknown): Uri[] {
+    if (input instanceof TabInputCustom || input instanceof TabInputText) {
+        return [input.uri];
+    }
+    if (input instanceof TabInputTextDiff) {
+        return [input.original, input.modified];
+    }
+    const pairs: DiffPair[] = [];
+    collectPairs(input, pairs);
+    const uris: Uri[] = [];
+    for (const pair of pairs) {
+        uris.push(pair.original, pair.modified);
+    }
+    return uris;
 }
 
 export function hasStandaloneMarkdownTab(uri: Uri): boolean {

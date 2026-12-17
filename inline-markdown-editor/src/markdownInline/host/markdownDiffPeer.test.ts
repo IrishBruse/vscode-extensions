@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { TabInputText, Uri, window } from "vscode";
-import { hasStandaloneMarkdownTab, markdownDiffPeer } from "./markdownDiffPeer";
+import { TabInputText, TabInputTextDiff, Uri, window } from "vscode";
+import { hasStandaloneMarkdownTab, markdownDiffPeer, urisFromTabInput } from "./markdownDiffPeer";
 
 const mutableWindow = window as unknown as {
     tabGroups: { all: { tabs: { input: unknown }[] }[] };
@@ -44,5 +44,18 @@ describe("markdownDiffPeer", () => {
 
         expect(hasStandaloneMarkdownTab(uri)).toBe(true);
         expect(hasStandaloneMarkdownTab(Uri.file("/proj/other.md"))).toBe(false);
+    });
+
+    it("lists uris from text diffs and multi-diff tabs", () => {
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const modified = Uri.file("/proj/readme.md");
+        expect(urisFromTabInput(new TabInputTextDiff(original, modified))).toEqual([
+            original,
+            modified,
+        ]);
+        expect(urisFromTabInput({ textDiffs: [{ original, modified }] })).toEqual([
+            original,
+            modified,
+        ]);
     });
 });
