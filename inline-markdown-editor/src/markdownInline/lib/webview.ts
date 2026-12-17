@@ -99,12 +99,15 @@ if (!(parent instanceof HTMLElement)) {
     throw new Error("Missing #editor");
 }
 
+const stylesReady = loadDeferredEditorStyles();
+
 const editor = mountInlineEditor(parent, {
     text: boot.content,
     documentUrl: boot.documentUrl,
     readOnly: boot.readonly,
     skillFrontMatter: boot.skillFrontMatter === true,
     listItemGap: boot.listItemGap !== false,
+    deferRevealUntil: stylesReady,
     onEdit(edit) {
         vscode.postMessage({
             type: "edit",
@@ -160,8 +163,6 @@ const editor = mountInlineEditor(parent, {
         });
     },
 });
-
-loadDeferredEditorStyles();
 
 const stopWebviewThemeSync = installWebviewThemeSync(() => webviewThemeTargets(parent));
 

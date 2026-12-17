@@ -261,6 +261,11 @@ export function textLineChanges(originalText: string, modifiedText: string): Tex
                 }
                 originalInner.push(...deletedSpans);
                 modifiedInner.push(...insertedSpans);
+                // Pure deletions leave the modified line with no inserted spans
+                // (e.g. "Load" → "oad"); still paint that line as added.
+                if (deletedSpans.length > 0 && insertedSpans.length === 0) {
+                    modified.push(modifiedLine);
+                }
             }
         } else {
             if (deleted.length > 0) {

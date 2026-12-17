@@ -125,7 +125,11 @@ export async function bulletLines(page: Page, needles: readonly string[]): Promi
             }
             const top = line.getBoundingClientRect().top;
             if (top < 8 || top > window.innerHeight - 24) {
-                root.scrollTop += top - Math.min(200, window.innerHeight / 2);
+                const api = window.__inlineMarkdown;
+                const at = api.getDocument().indexOf(needle);
+                if (at >= 0) {
+                    api.revealLine(api.getDocument().slice(0, at).split("\n").length - 1);
+                }
             }
             const shown = [...document.querySelectorAll("#editor .view-line")].find((entry) =>
                 fold(entry.textContent).includes(needle),

@@ -168,6 +168,18 @@ function cssColor(name: string, fallback: string): string {
     return toMonacoColor(cssVariable(name)) ?? fallback;
 }
 
+function editorForegroundToken(): string {
+    return cssColor("--vscode-editor-foreground", "#d4d4d4").replace(/^#/, "");
+}
+
+const plainTextLanguage: monaco.languages.IMonarchLanguage = {
+    defaultToken: "",
+    tokenizer: {
+        root: [[/^[\s\S]+/, ""]],
+    },
+};
+const plainTextConfiguration: monaco.languages.LanguageConfiguration = {};
+
 function editorWorkerUrl(): string {
     const meta = document.querySelector('meta[name="inline-md-worker"]');
     if (meta instanceof HTMLMetaElement && meta.content.length > 0) {
@@ -214,6 +226,8 @@ export function installMonaco(): void {
     register("ts", typescript, typescriptConfiguration);
     register("javascript", typescript, typescriptConfiguration);
     register("js", typescript, typescriptConfiguration);
+    register("plaintext", plainTextLanguage, plainTextConfiguration);
+    register("text", plainTextLanguage, plainTextConfiguration);
 
     monaco.editor.defineTheme("inline-markdown", {
         base: "vs-dark",
@@ -227,7 +241,11 @@ export function installMonaco(): void {
             { token: "comment.md", foreground: "9DA5B4" },
             {
                 token: "string.md",
-                foreground: cssColor("--vscode-editor-foreground", "#d4d4d4").replace(/^#/, ""),
+                foreground: editorForegroundToken(),
+            },
+            {
+                token: "variable.source.md",
+                foreground: editorForegroundToken(),
             },
             { token: "type.md", foreground: "56B6C2" },
             { token: "type.yaml", foreground: "E06C75" },
@@ -261,6 +279,18 @@ export function installMonaco(): void {
             "editorWhitespace.foreground": cssColor(
                 "--vscode-editorWhitespace-foreground",
                 "#e3e4e229",
+            ),
+            "scrollbarSlider.background": cssColor(
+                "--vscode-scrollbarSlider-background",
+                "#79797999",
+            ),
+            "scrollbarSlider.hoverBackground": cssColor(
+                "--vscode-scrollbarSlider-hoverBackground",
+                "#646464b3",
+            ),
+            "scrollbarSlider.activeBackground": cssColor(
+                "--vscode-scrollbarSlider-activeBackground",
+                "#bfbfbf99",
             ),
         },
     });

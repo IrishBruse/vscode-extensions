@@ -3,11 +3,6 @@
     outline: none;
 }
 
-.inline-md-root .monaco-scrollable-element > .scrollbar,
-.inline-md-root .monaco-scrollable-element > .invisible.scrollbar {
-    display: none !important;
-}
-
 .inline-md-root .monaco-editor .view-zones > [monaco-view-zone] {
     width: 100% !important;
 }

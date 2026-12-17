@@ -130,7 +130,8 @@ describe("applyWebviewThemeVariables", () => {
         const first = new ThemeElement();
         const second = new ThemeElement();
         applyWebviewThemeVariables([first, second] as unknown as HTMLElement[]);
-        expect(first.styleProps.size).toBe(0);
+        expect(first.styleProps.get("--ib-md-diff-inserted")).toBe("rgba(155, 185, 85, 0.3)");
+        expect(first.styleProps.get("--ib-md-diff-removed")).toBe("rgba(255, 0, 0, 0.3)");
 
         htmlStyle = "--vscode-editor-background: #111; color: red";
         bodyStyle = null;
@@ -144,10 +145,12 @@ describe("applyWebviewThemeVariables", () => {
         expect(second.styleProps.get("--vscode-editor-foreground")).toBe("#eee");
 
         htmlStyle = "";
-        bodyStyle = "";
+        bodyStyle =
+            "--vscode-diffEditor-insertedTextBackground: rgba(0, 0, 0, 0); --vscode-diffEditor-removedTextBackground: #ff000033";
         second.styleProps.clear();
         applyWebviewThemeVariables([second] as unknown as HTMLElement[]);
-        expect(second.styleProps.size).toBe(0);
+        expect(second.styleProps.get("--ib-md-diff-inserted")).toBe("rgba(155, 185, 85, 0.3)");
+        expect(second.styleProps.get("--ib-md-diff-removed")).toBe("#ff000033");
     });
 });
 

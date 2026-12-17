@@ -1,0 +1,11 @@
+.inline-md-root .monaco-scrollable-element > .scrollbar > .slider {
+    background: var(--vscode-scrollbarSlider-background, rgba(121, 121, 121, 0.6));
+}
+
+.inline-md-root .monaco-scrollable-element > .scrollbar > .slider:hover {
+    background: var(--vscode-scrollbarSlider-hoverBackground, rgba(100, 100, 100, 0.7));
+}
+
+.inline-md-root .monaco-scrollable-element > .scrollbar > .slider.active {
+    background: var(--vscode-scrollbarSlider-activeBackground, rgba(191, 191, 191, 0.4));
+}

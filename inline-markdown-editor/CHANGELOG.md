@@ -5,6 +5,40 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+## 0.8.11
+
+- **Fix**: Fenced code block body text uses the editor foreground instead of inherited syntax blue.
+
+## 0.8.10
+
+- **Change**: The editor column is centered at 75% width.
+
+## 0.8.9
+
+- **Fix**: The Monaco scrollbar thumb stays visible and keeps a theme color.
+
+## 0.8.8
+
+- **Change**: The editor uses the Monaco scrollbar for every markdown file, not a custom track.
+
+## 0.8.7
+
+- **Fix**: A markdown diff line that only deletes characters still gets a green background on the modified side.
+- **Fix**: Side-by-side markdown diffs refresh paint when the other side opens or the webview becomes ready.
+- **Change**: Large markdown files use the Monaco scrollbar instead of a custom scroll track.
+
+## 0.8.6
+
+- **Fix**: Markdown diff add and remove backgrounds stay visible when the workbench theme leaves those colors transparent.
+
+## 0.8.5
+
+- **Fix**: Side-by-side and inline markdown diffs show green and red background tints again.
+
+## 0.8.4
+
+- **Fix**: Opening a markdown file no longer flashes the unstyled Monaco editor before styles load.
+
 ## 0.8.3
 
 - **Fix**: The editor shell shows before the full Monaco stylesheet finishes loading.

@@ -1,18 +1,23 @@
-.monaco-editor .inline-md-diff-added,
-.monaco-editor .inline-md-diff-removed-line {
-    background-color: var(--vscode-diffEditor-insertedTextBackground);
+/*
+ * Use --ib-md-diff-* (not --vscode-diffEditor-*) so webview theme sync cannot
+ * copy a transparent workbench value onto .monaco-editor and wipe the tint.
+ */
+.monaco-editor .view-overlays .inline-md-diff-added {
+    z-index: 3;
+    background-color: var(--ib-md-diff-inserted, rgba(155, 185, 85, 0.3));
 }
 
-.monaco-editor .inline-md-diff-removed-line {
-    background-color: var(--vscode-diffEditor-removedTextBackground);
+.monaco-editor .view-overlays .inline-md-diff-removed-line {
+    z-index: 3;
+    background-color: var(--ib-md-diff-removed, rgba(255, 0, 0, 0.3));
 }
 
 .monaco-editor .inline-md-diff-char-added {
-    background-color: var(--vscode-diffEditor-insertedTextBackground);
+    background-color: var(--ib-md-diff-inserted, rgba(155, 185, 85, 0.3));
 }
 
 .monaco-editor .inline-md-diff-char-removed {
-    background-color: var(--vscode-diffEditor-removedTextBackground);
+    background-color: var(--ib-md-diff-removed, rgba(255, 0, 0, 0.3));
 }
 
 .inline-md-diff-removed {
@@ -21,7 +26,7 @@
     margin: 0;
     padding: 0 0 0 64px;
     overflow: hidden;
-    background-color: var(--vscode-diffEditor-removedTextBackground);
+    background-color: var(--ib-md-diff-removed, rgba(255, 0, 0, 0.3));
     color: var(--vscode-editor-foreground, inherit);
     font-family: inherit;
     font-size: inherit;

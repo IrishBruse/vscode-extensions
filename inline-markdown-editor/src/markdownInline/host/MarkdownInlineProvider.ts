@@ -134,6 +134,8 @@ function getEditorHtml(
     <style>
         :root {
             ${colorVars}
+            --ib-md-diff-inserted: rgba(155, 185, 85, 0.3);
+            --ib-md-diff-removed: rgba(255, 0, 0, 0.3);
         }
         html,
         body,
@@ -453,13 +455,16 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                 switch (message.type) {
                     case "ready": {
                         webviewReady = true;
+                        const paint = options.diff?.();
                         if (htmlContentIsPrefix || message.documentVersion !== document.version) {
-                            const paint = options.diff?.();
                             await editorWebview.postMessage({
                                 type: "update",
                                 content: document.getText(),
                                 ...(paint ? { diff: paint } : {}),
                             });
+                        } else if (paint) {
+                            // Peer text may have been missing at first HTML render.
+                            await editorWebview.postMessage({ type: "diff", diff: paint });
                         }
                         break;
                     }
@@ -562,6 +567,20 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                     });
                     return;
                 }
+                if (paint) {
+                    void editorWebview.postMessage({ type: "diff", diff: paint });
+                }
+            }),
+            workspace.onDidOpenTextDocument((opened) => {
+                if (
+                    !options.alsoWatch ||
+                    !options.diff ||
+                    !webviewReady ||
+                    !sameMarkdownResource(opened.uri, options.alsoWatch)
+                ) {
+                    return;
+                }
+                const paint = options.diff();
                 if (paint) {
                     void editorWebview.postMessage({ type: "diff", diff: paint });
                 }

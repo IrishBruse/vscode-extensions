@@ -37,6 +37,8 @@ export interface MountInlineEditorOptions {
     onOpenMermaidPreview?: (openLine: number) => void;
     onVisibleLine?: (line: number) => void;
     onReady?: () => void;
+    /** Keep `inline-md-booting` until this settles (e.g. deferred editor.css). */
+    deferRevealUntil?: Promise<void>;
     diff?: DiffPaint;
 }
 
@@ -147,6 +149,7 @@ export function mountInlineEditor(
     parent.classList.add("inline-md-root", "inline-md-booting");
     let bootComplete = false;
     let revealFrame = 0;
+    let revealInFlight = false;
     const finishBoot = (): void => {
         if (bootComplete) {
             return;
@@ -200,13 +203,13 @@ export function mountInlineEditor(
         hideCursorInOverviewRuler: true,
         overviewRulerBorder: false,
         scrollbar: {
-            vertical: "hidden",
+            vertical: "visible",
             horizontal: "hidden",
             useShadows: false,
-            verticalScrollbarSize: 0,
+            verticalScrollbarSize: 10,
             horizontalScrollbarSize: 0,
-            handleMouseWheel: false,
-            alwaysConsumeMouseWheel: false,
+            handleMouseWheel: true,
+            alwaysConsumeMouseWheel: true,
         },
         renderLineHighlight: "line",
         fontFamily:
@@ -240,9 +243,6 @@ export function mountInlineEditor(
         fixedOverflowWidgets: true,
         editContext: false,
     });
-    const below = document.createElement("div");
-    below.className = "inline-md-below";
-    column.append(below);
     model.updateOptions({
         bracketColorizationOptions: {
             enabled: false,
@@ -356,110 +356,33 @@ export function mountInlineEditor(
         editor.focus();
     };
 
-    const hiddenScrollbar = {
-        vertical: "hidden" as const,
-        horizontal: "hidden" as const,
-        useShadows: false,
-        verticalScrollbarSize: 0,
-        horizontalScrollbarSize: 0,
-        verticalHasArrows: false,
-        horizontalHasArrows: false,
-        handleMouseWheel: false,
-        alwaysConsumeMouseWheel: false,
-    };
-    const editorScrollbar = {
-        vertical: "hidden" as const,
-        horizontal: "hidden" as const,
-        useShadows: false,
-        verticalScrollbarSize: 0,
-        horizontalScrollbarSize: 0,
-        verticalHasArrows: false,
-        horizontalHasArrows: false,
-        handleMouseWheel: true,
-        alwaysConsumeMouseWheel: false,
-    };
-    const screenScroll = document.createElement("div");
-    screenScroll.className = "inline-md-screen-scroll";
-    const screenSpacer = document.createElement("div");
-    screenSpacer.className = "inline-md-screen-scroll-spacer";
-    screenScroll.append(screenSpacer);
-    parent.append(screenScroll);
-    let scrollSync = false;
-    const screenTrackLimit = 20000;
-
-    const screenScale = (): number => {
-        const raw = Number(screenScroll.dataset.scale);
-        return Number.isFinite(raw) && raw > 1 ? raw : 1;
-    };
-
-    const setScreenRange = (scrollHeight: number): void => {
-        const view = Math.max(1, screenScroll.clientHeight);
-        const editorMax = Math.max(0, scrollHeight - view);
-        if (editorMax + view <= screenTrackLimit) {
-            delete screenScroll.dataset.scale;
-            screenSpacer.style.height = `${scrollHeight}px`;
-            return;
-        }
-        const screenMax = Math.max(1, screenTrackLimit - view);
-        screenScroll.dataset.scale = String(editorMax / screenMax);
-        screenSpacer.style.height = `${screenTrackLimit}px`;
-    };
-
     const placeScroll = (scrollTop: number): void => {
-        if (editorOwnsScroll) {
-            const layout = editor.getLayoutInfo();
-            const max = Math.max(0, editor.getScrollHeight() - layout.height);
-            editor.setScrollTop(Math.min(scrollTop, max));
-            return;
-        }
-        const max = Math.max(0, parent.scrollHeight - parent.clientHeight);
-        parent.scrollTop = Math.min(scrollTop, max);
+        const layout = editor.getLayoutInfo();
+        const max = Math.max(0, editor.getScrollHeight() - layout.height);
+        editor.setScrollTop(Math.min(scrollTop, max));
     };
 
     const revealInParent = (position: monaco.IPosition, center: boolean): void => {
         if (scrollHold !== 0 && !center) {
             return;
         }
-        const node = editor.getDomNode();
-        if (!node || parent.clientHeight === 0) {
+        if (parent.clientHeight === 0) {
+            return;
+        }
+        if (center) {
+            editor.revealLineInCenter(position.lineNumber, monaco.editor.ScrollType.Immediate);
             return;
         }
         const lineHeight = editor.getOption(monaco.editor.EditorOption.lineHeight);
-        if (editorOwnsScroll) {
-            if (center) {
-                editor.revealLineInCenter(position.lineNumber, monaco.editor.ScrollType.Immediate);
-                return;
-            }
-            const lineTop = editor.getTopForPosition(position.lineNumber, position.column);
-            const layout = editor.getLayoutInfo();
-            const viewTop = editor.getScrollTop();
-            const viewBottom = viewTop + layout.height;
-            const margin = lineHeight;
-            if (lineTop < viewTop + margin) {
-                editor.setScrollTop(Math.max(0, lineTop - margin));
-            } else if (lineTop + lineHeight > viewBottom - margin) {
-                editor.setScrollTop(lineTop + lineHeight - layout.height + margin);
-            }
-            return;
-        }
-        const top =
-            editor.getTopForPosition(position.lineNumber, position.column) - editor.getScrollTop();
-        const lineTop =
-            node.getBoundingClientRect().top -
-            parent.getBoundingClientRect().top +
-            parent.scrollTop +
-            top;
-        const viewTop = parent.scrollTop;
-        const viewBottom = viewTop + parent.clientHeight;
-        if (center) {
-            parent.scrollTop = Math.max(0, lineTop - parent.clientHeight / 2);
-            return;
-        }
+        const lineTop = editor.getTopForPosition(position.lineNumber, position.column);
+        const layout = editor.getLayoutInfo();
+        const viewTop = editor.getScrollTop();
+        const viewBottom = viewTop + layout.height;
         const margin = lineHeight;
         if (lineTop < viewTop + margin) {
-            parent.scrollTop = Math.max(0, lineTop - margin);
+            editor.setScrollTop(Math.max(0, lineTop - margin));
         } else if (lineTop + lineHeight > viewBottom - margin) {
-            parent.scrollTop = lineTop + lineHeight - parent.clientHeight + margin;
+            editor.setScrollTop(lineTop + lineHeight - layout.height + margin);
         }
     };
 
@@ -711,16 +634,8 @@ export function mountInlineEditor(
         editor.setPosition({ lineNumber: armed.lineNumber, column: armed.column });
     });
 
-    let editorOwnsScroll = false;
     let fitting = false;
     let fitFrame = 0;
-    const placeBelow = (): void => {
-        const gap = Math.max(
-            0,
-            parent.getBoundingClientRect().bottom - column.getBoundingClientRect().bottom,
-        );
-        below.style.height = `${gap}px`;
-    };
     const fitNow = (): void => {
         if (isDragSelecting() || fitting || parent.clientWidth === 0 || parent.clientHeight === 0) {
             return;
@@ -732,46 +647,21 @@ export function mountInlineEditor(
                 (Number.parseFloat(style.paddingLeft) || 0) +
                 (Number.parseFloat(style.paddingRight) || 0);
             const width = Math.max(0, column.clientWidth - pad);
-            const contentHeight = Math.max(1, Math.ceil(editor.getContentHeight()));
             const viewHeight = Math.max(1, parent.clientHeight);
-            const ownsScroll =
-                (editor.getModel()?.getLineCount() ?? 0) > fullPaintLineLimit &&
-                contentHeight > viewHeight;
-            const editorHeight = ownsScroll ? viewHeight : contentHeight;
-            const columnHeight = editorHeight;
             const info = editor.getLayoutInfo();
-            const heightMatches = column.style.height === `${columnHeight}px`;
-            if (ownsScroll !== editorOwnsScroll) {
-                editorOwnsScroll = ownsScroll;
-                parent.classList.toggle("inline-md-editor-scroll", ownsScroll);
-                editor.updateOptions({
-                    wrappingStrategy: ownsScroll ? "simple" : "advanced",
-                    scrollbar: ownsScroll ? editorScrollbar : hiddenScrollbar,
-                });
-            }
+            const heightMatches = column.style.height === `${viewHeight}px`;
             if (
                 Math.abs(info.width - width) > 1 ||
-                Math.abs(info.height - editorHeight) > 1 ||
+                Math.abs(info.height - viewHeight) > 1 ||
                 !heightMatches
             ) {
                 if (!heightMatches) {
-                    column.style.height = `${columnHeight}px`;
+                    column.style.height = `${viewHeight}px`;
                 }
-                editor.layout({ width, height: editorHeight });
-            }
-            if (ownsScroll) {
-                const scrollHeight = Math.max(1, Math.ceil(editor.getScrollHeight()));
-                setScreenRange(scrollHeight);
-                const top = editor.getScrollTop() / screenScale();
-                if (Math.abs(screenScroll.scrollTop - top) > 1) {
-                    scrollSync = true;
-                    screenScroll.scrollTop = top;
-                    scrollSync = false;
-                }
+                editor.layout({ width, height: viewHeight });
             }
         } finally {
             fitting = false;
-            placeBelow();
         }
     };
     const fitContent = (): void => {
@@ -784,14 +674,26 @@ export function mountInlineEditor(
         });
     };
     const revealEditor = (): void => {
-        if (bootComplete || revealFrame !== 0) {
+        if (bootComplete || revealInFlight) {
             return;
         }
+        revealInFlight = true;
         revealFrame = requestAnimationFrame(() => {
             revealFrame = 0;
             fitNow();
-            finishBoot();
-            options.onReady?.();
+            const complete = (): void => {
+                if (bootComplete) {
+                    return;
+                }
+                finishBoot();
+                options.onReady?.();
+            };
+            const gate = options.deferRevealUntil;
+            if (gate === undefined) {
+                complete();
+                return;
+            }
+            void gate.then(complete, complete);
         });
     };
     const scheduleInitialReveal = (): void => {
@@ -811,39 +713,6 @@ export function mountInlineEditor(
     } | null;
     const findVisibilityListener = findController?.getState().onFindReplaceStateChange(() => {
         placeFindWidget();
-    });
-    let screenFrame = 0;
-    const syncEditorToScreen = (): void => {
-        screenFrame = 0;
-        if (!editorOwnsScroll || scrollSync) {
-            return;
-        }
-        const top = screenScroll.scrollTop * screenScale();
-        if (Math.abs(editor.getScrollTop() - top) <= 1) {
-            return;
-        }
-        scrollSync = true;
-        editor.setScrollTop(top);
-        scrollSync = false;
-    };
-    const onScreenScroll = (): void => {
-        if (!editorOwnsScroll || scrollSync || screenFrame !== 0) {
-            return;
-        }
-        screenFrame = requestAnimationFrame(syncEditorToScreen);
-    };
-    screenScroll.addEventListener("scroll", onScreenScroll, { passive: true });
-    const editorScrollListener = editor.onDidScrollChange(() => {
-        if (!editorOwnsScroll || scrollSync) {
-            return;
-        }
-        const top = editor.getScrollTop() / screenScale();
-        if (Math.abs(screenScroll.scrollTop - top) <= 1) {
-            return;
-        }
-        scrollSync = true;
-        screenScroll.scrollTop = top;
-        scrollSync = false;
     });
     const contentSizeListener = editor.onDidContentSizeChange(fitContent);
     const cursorRevealListener = editor.onDidChangeCursorPosition((event) => {
@@ -882,7 +751,7 @@ export function mountInlineEditor(
         if (!current) {
             return 1;
         }
-        const top = editorOwnsScroll ? editor.getScrollTop() : parent.scrollTop;
+        const top = editor.getScrollTop();
         const count = current.getLineCount();
         let low = 1;
         let high = count;
@@ -933,21 +802,35 @@ export function mountInlineEditor(
             diff.kind === "added" ? "inline-md-diff-added" : "inline-md-diff-removed-line";
         const charClass =
             diff.kind === "added" ? "inline-md-diff-char-added" : "inline-md-diff-char-removed";
+        const overviewColor = diff.kind === "added" ? "#9BB95599" : "#FF000099";
         diffDecorations.set([
             ...diff.lines.flatMap((line) => {
                 const lineNumber = line + 1;
                 if (lineNumber < 1 || lineNumber > lineCount) {
                     return [];
                 }
-                return [
+                const maxColumn = current?.getLineMaxColumn(lineNumber) ?? 1;
+                const lineDecorations: monaco.editor.IModelDeltaDecoration[] = [
                     {
                         range: new monaco.Range(lineNumber, 1, lineNumber, 1),
                         options: {
                             isWholeLine: true,
                             className: lineClass,
+                            overviewRuler: {
+                                color: overviewColor,
+                                position: monaco.editor.OverviewRulerLane.Full,
+                            },
                         },
                     },
                 ];
+                // Also tint text spans so the color shows above the view-lines layer.
+                if (maxColumn > 1) {
+                    lineDecorations.push({
+                        range: new monaco.Range(lineNumber, 1, lineNumber, maxColumn),
+                        options: { inlineClassName: charClass },
+                    });
+                }
+                return lineDecorations;
             }),
             ...diff.inner.flatMap((span) => {
                 const lineNumber = span.line + 1;
@@ -995,16 +878,11 @@ export function mountInlineEditor(
         const lineNumber = Math.max(1, Math.min(current.getLineCount(), Math.floor(line) + 1));
         const top = editor.getTopForLineNumber(lineNumber);
         reportScroll = false;
-        if (editorOwnsScroll) {
-            editor.setScrollTop(top);
-        } else {
-            parent.scrollTop = top;
-        }
+        editor.setScrollTop(top);
         requestAnimationFrame(() => {
             reportScroll = true;
         });
     };
-    parent.addEventListener("scroll", reportVisibleLine, { passive: true });
     const diffScrollListener = editor.onDidScrollChange(reportVisibleLine);
     if (options.diff) {
         setDiff(options.diff);
@@ -1069,7 +947,6 @@ export function mountInlineEditor(
     return {
         destroy() {
             unbindDragSelection();
-            parent.removeEventListener("scroll", reportVisibleLine);
             diffScrollListener.dispose();
             if (visibleFrame !== 0) {
                 cancelAnimationFrame(visibleFrame);
@@ -1086,13 +963,6 @@ export function mountInlineEditor(
             }
             window.removeEventListener("resize", placeFindWidget);
             findVisibilityListener?.dispose();
-            parent.classList.remove("inline-md-editor-scroll");
-            screenScroll.removeEventListener("scroll", onScreenScroll);
-            if (screenFrame !== 0) {
-                cancelAnimationFrame(screenFrame);
-            }
-            editorScrollListener.dispose();
-            screenScroll.remove();
             contentSizeListener.dispose();
             cursorRevealListener.dispose();
             removeKeybindings();
@@ -1121,19 +991,16 @@ export function mountInlineEditor(
                 return;
             }
             if (exceedsPaintLineLimit(text)) {
-                editorOwnsScroll = true;
-                parent.classList.add("inline-md-editor-scroll");
                 editor.updateOptions({
                     wrappingStrategy: "simple",
                     allowVariableLineHeights: false,
                     stopRenderingLineAfter: largeDocStopRenderingLineAfter,
-                    scrollbar: editorScrollbar,
                 });
             }
             const selection = editor.getSelection();
             const anchor = selection ? model.getOffsetAt(selection.getSelectionStart()) : 0;
             const head = selection ? model.getOffsetAt(selection.getPosition()) : 0;
-            const scrollTop = editorOwnsScroll ? editor.getScrollTop() : parent.scrollTop;
+            const scrollTop = editor.getScrollTop();
             const hold = ++scrollHold;
             const restoreScroll = (): void => {
                 if (scrollHold !== hold) {

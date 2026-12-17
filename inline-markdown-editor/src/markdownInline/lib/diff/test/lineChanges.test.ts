@@ -31,6 +31,15 @@ describe("textLineChanges", () => {
         expect(paintForModified(changes, true).kind).toBe("added");
     });
 
+    it("paints the modified line when a paired change only deletes characters", () => {
+        const changes = textLineChanges("Load\n", "oad\n");
+
+        expect(changes.original.inner).toEqual([{ line: 0, startColumn: 0, endColumn: 1 }]);
+        expect(changes.modified.inner).toEqual([]);
+        expect(changes.modified.lines).toEqual([0]);
+        expect(paintForModified(changes, false).lines).toEqual([0]);
+    });
+
     it("marks a full line replacement on both sides", () => {
         const changes = textLineChanges("foo\n", "bar\n");
 

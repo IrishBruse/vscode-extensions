@@ -35,6 +35,33 @@ export function webviewThemeTargets(parent: HTMLElement): HTMLElement[] {
     return targets;
 }
 
+const DIFF_INSERTED_FALLBACK = "rgba(155, 185, 85, 0.3)";
+const DIFF_REMOVED_FALLBACK = "rgba(255, 0, 0, 0.3)";
+
+function isTransparentCssColor(value: string): boolean {
+    const normalized = value.trim().toLowerCase().replace(/\s+/g, "");
+    return (
+        normalized === "" ||
+        normalized === "transparent" ||
+        normalized === "rgba(0,0,0,0)" ||
+        normalized === "rgb(0,0,0,0)" ||
+        normalized === "#0000" ||
+        normalized === "#00000000"
+    );
+}
+
+function diffTintFromTheme(
+    vars: ReadonlyMap<string, string>,
+    themeName: string,
+    fallback: string,
+): string {
+    const value = vars.get(themeName);
+    if (!value || isTransparentCssColor(value)) {
+        return fallback;
+    }
+    return value;
+}
+
 export function applyWebviewThemeVariables(targets: readonly HTMLElement[]): void {
     const vars = new Map<string, string>();
     for (const [name, value] of parseStyleAttributeVariables(
@@ -47,13 +74,25 @@ export function applyWebviewThemeVariables(targets: readonly HTMLElement[]): voi
     )) {
         vars.set(name, value);
     }
-    if (vars.size === 0) {
+    const inserted = diffTintFromTheme(
+        vars,
+        "--vscode-diffEditor-insertedTextBackground",
+        DIFF_INSERTED_FALLBACK,
+    );
+    const removed = diffTintFromTheme(
+        vars,
+        "--vscode-diffEditor-removedTextBackground",
+        DIFF_REMOVED_FALLBACK,
+    );
+    if (vars.size === 0 && targets.length === 0) {
         return;
     }
     for (const target of targets) {
         for (const [name, value] of vars) {
             target.style.setProperty(name, value);
         }
+        target.style.setProperty("--ib-md-diff-inserted", inserted);
+        target.style.setProperty("--ib-md-diff-removed", removed);
     }
 }
 

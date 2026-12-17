@@ -25,15 +25,31 @@ describe("scroll", () => {
     });
 
     it("keeps the scroll position when the file changes", async () => {
-        const before = await page.evaluate(() => {
-            const root = document.querySelector(".inline-md-root");
-            if (!(root instanceof HTMLElement)) {
-                return 0;
-            }
-            root.scrollTop = root.scrollHeight;
-            return root.scrollTop;
+        await page.evaluate(() => {
+            const api = (
+                window as unknown as {
+                    __inlineMarkdown: {
+                        getDocument(): string;
+                        revealLine(line: number): void;
+                    };
+                }
+            ).__inlineMarkdown;
+            const lines = api.getDocument().split("\n").length;
+            api.revealLine(Math.max(0, lines - 2));
         });
-        expect(before).toBeGreaterThan(200);
+        await page.evaluate(
+            () =>
+                new Promise((resolve) => {
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => resolve(undefined));
+                    });
+                }),
+        );
+        const before = await page.evaluate(() => {
+            const content = document.querySelector(".inline-md-root .lines-content");
+            return content instanceof HTMLElement ? Number.parseFloat(content.style.top || "0") : 0;
+        });
+        expect(before).toBeLessThan(-200);
         const next = sample.replace(
             "The first paragraph stays at the top of the file.",
             "The first paragraph stays at the top of the file. Edited.",
@@ -52,8 +68,8 @@ describe("scroll", () => {
                 }),
         );
         const after = await page.evaluate(() => {
-            const root = document.querySelector(".inline-md-root");
-            return root instanceof HTMLElement ? root.scrollTop : 0;
+            const content = document.querySelector(".inline-md-root .lines-content");
+            return content instanceof HTMLElement ? Number.parseFloat(content.style.top || "0") : 0;
         });
         expect(Math.abs(after - before)).toBeLessThan(8);
     });
@@ -179,13 +195,15 @@ describe("scroll", () => {
         const result = await page.evaluate(() => {
             const root = document.querySelector(".inline-md-root");
             const column = document.querySelector(".inline-md-column");
-            const scrollbar = document.querySelector(".inline-md-screen-scroll");
+            const scrollbar = root?.querySelector(
+                ".monaco-scrollable-element > .scrollbar.vertical",
+            );
             if (!(root instanceof HTMLElement) || !(column instanceof HTMLElement)) {
                 return {
                     columnHeight: 0,
                     rootClientHeight: 0,
                     rootScrollHeight: 0,
-                    scrollbarDisplay: "missing",
+                    scrollbarVisible: false,
                     tableCellInView: false,
                     rawSeparatorVisible: false,
                 };
@@ -202,14 +220,15 @@ describe("scroll", () => {
                     break;
                 }
             }
+            const barVisible =
+                scrollbar instanceof HTMLElement &&
+                getComputedStyle(scrollbar).display !== "none" &&
+                scrollbar.getBoundingClientRect().width > 2;
             return {
                 columnHeight: column.clientHeight,
                 rootClientHeight: root.clientHeight,
                 rootScrollHeight: root.scrollHeight,
-                scrollbarDisplay:
-                    scrollbar instanceof HTMLElement
-                        ? getComputedStyle(scrollbar).display
-                        : "missing",
+                scrollbarVisible: barVisible,
                 tableCellInView,
             };
         });
@@ -217,11 +236,11 @@ describe("scroll", () => {
         expect(result.columnHeight).toBeGreaterThan(200);
         expect(result.columnHeight).toBeLessThanOrEqual(result.rootClientHeight + 2);
         expect(result.rootScrollHeight).toBeLessThanOrEqual(result.rootClientHeight + 2);
-        expect(result.scrollbarDisplay).not.toBe("none");
+        expect(result.scrollbarVisible).toBe(true);
         expect(result.tableCellInView).toBe(true);
     });
 
-    it("keeps the vertical scrollbar on the right side of the screen", async () => {
+    it("shows the Monaco vertical scrollbar for a long document", async () => {
         const text = Array.from({ length: 2500 }, (_, index) => `Line ${index + 1}`).join("\n");
         await page.evaluate((value) => {
             (
@@ -239,41 +258,39 @@ describe("scroll", () => {
 
         const place = await page.evaluate(() => {
             const root = document.querySelector(".inline-md-root");
-            if (!(root instanceof HTMLElement)) {
+            const editor = root?.querySelector(".monaco-editor");
+            if (!(root instanceof HTMLElement) || !(editor instanceof HTMLElement)) {
                 return { rightGap: -1, monacoDisplay: "missing", linesTop: "" };
             }
-            const bars = [
-                ...root.querySelectorAll(
-                    ".inline-md-screen-scroll, .monaco-scrollable-element > .scrollbar.vertical",
-                ),
-            ];
-            const visible = bars.find((node) => {
-                if (!(node instanceof HTMLElement)) {
-                    return false;
+            const bar = root.querySelector(".monaco-scrollable-element > .scrollbar.vertical");
+            const slider = bar?.querySelector(".slider");
+            const style = bar instanceof HTMLElement ? getComputedStyle(bar) : undefined;
+            const sliderStyle =
+                slider instanceof HTMLElement ? getComputedStyle(slider) : undefined;
+            const barRect = bar instanceof HTMLElement ? bar.getBoundingClientRect() : undefined;
+            const visible =
+                bar instanceof HTMLElement &&
+                style !== undefined &&
+                style.display !== "none" &&
+                style.visibility !== "hidden" &&
+                Number.parseFloat(style.opacity || "0") > 0.5 &&
+                barRect !== undefined &&
+                barRect.width > 2 &&
+                barRect.height > 20;
+            const editorRight = editor.getBoundingClientRect().right;
+            const barRight = visible && barRect !== undefined ? barRect.right : editorRight;
+            (
+                window as unknown as {
+                    __inlineMarkdown: { revealLine(line: number): void };
                 }
-                const style = getComputedStyle(node);
-                if (style.display === "none" || style.visibility === "hidden") {
-                    return false;
-                }
-                const rect = node.getBoundingClientRect();
-                return rect.width > 2 && rect.height > 20;
-            });
-            const monaco = root.querySelector(".monaco-scrollable-element > .scrollbar.vertical");
-            const rootRight = root.getBoundingClientRect().right;
-            const barRight =
-                visible instanceof HTMLElement ? visible.getBoundingClientRect().right : rootRight;
-            const screenScroll = root.querySelector(".inline-md-screen-scroll");
-            const spacer = root.querySelector(".inline-md-screen-scroll-spacer");
-            if (screenScroll instanceof HTMLElement) {
-                screenScroll.scrollTop = 480;
-            }
+            ).__inlineMarkdown.revealLine(120);
             const lines = root.querySelector(".lines-content");
             return {
-                rightGap: rootRight - barRight,
-                monacoDisplay:
-                    monaco instanceof HTMLElement ? getComputedStyle(monaco).display : "missing",
+                rightGap: editorRight - barRight,
+                monacoDisplay: style?.display ?? "missing",
+                barOpacity: style?.opacity ?? "0",
+                sliderBackground: sliderStyle?.backgroundColor ?? "",
                 linesTop: lines instanceof HTMLElement ? lines.style.top : "",
-                track: spacer instanceof HTMLElement ? spacer.offsetHeight : 0,
             };
         });
         await page.evaluate(
@@ -287,10 +304,13 @@ describe("scroll", () => {
             return lines instanceof HTMLElement ? lines.style.top : "";
         });
 
-        expect(place.monacoDisplay).toBe("none");
+        expect(place.monacoDisplay).not.toBe("none");
+        expect(place.monacoDisplay).not.toBe("missing");
+        expect(Number.parseFloat(place.barOpacity ?? "0")).toBeGreaterThan(0.5);
+        expect(place.sliderBackground).not.toBe("");
+        expect(place.sliderBackground).not.toBe("rgba(0, 0, 0, 0)");
+        expect(place.sliderBackground).not.toBe("transparent");
         expect(place.rightGap).toBeLessThanOrEqual(2);
-        expect(place.track).toBeGreaterThan(0);
-        expect(place.track).toBeLessThanOrEqual(20000);
         const top = Number.parseFloat(linesTop === "" ? place.linesTop : linesTop);
         expect(top).toBeLessThan(-100);
     });

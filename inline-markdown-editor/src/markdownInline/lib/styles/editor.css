@@ -1,5 +1,6 @@
 @import "./layout/document.css";
 @import "./monaco/find-widget.css";
+@import "./monaco/scrollbar.css";
 @import "./monaco/view-layers.css";
 @import "./selection/dragging.css";
 @import "./gutter/zone-number.css";
