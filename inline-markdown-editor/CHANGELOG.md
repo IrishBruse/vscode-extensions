@@ -5,6 +5,10 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+## 0.8.21
+
+- **Fix**: Inline markdown opens again when a retained webview left a stale stylesheet link, and normal file opens no longer attach git diff paint because a `git:` document stayed in memory.
+
 ## 0.8.20
 
 - **Fix**: The editor title bar shows **Text Editor** (`$(code)`) while the inline custom editor is active, using `activeCustomEditorId` like other custom editors in the repo.

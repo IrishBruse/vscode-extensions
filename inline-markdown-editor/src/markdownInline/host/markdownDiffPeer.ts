@@ -7,7 +7,10 @@ import {
     workspace,
     type Tab,
 } from "vscode";
-import { findOpenInlineMarkdownPeer } from "./openInlineMarkdownDocuments";
+import {
+    findOpenInlineMarkdownPeer,
+    hasOpenInlineGitFilePair,
+} from "./openInlineMarkdownDocuments";
 
 const INLINE_MARKDOWN_VIEW_TYPE = "inline-markdown-editor.markdownInline";
 
@@ -301,7 +304,7 @@ export function markdownDiffPeer(uri: Uri): MarkdownDiffPeer | undefined {
         return openInline;
     }
     const key = markdownPathKey(uri);
-    if (key) {
+    if (key && hasOpenInlineGitFilePair(key)) {
         const documents = pairFromWorkspaceDocuments(key);
         if (documents) {
             const role = roleInPair(uri, documents);

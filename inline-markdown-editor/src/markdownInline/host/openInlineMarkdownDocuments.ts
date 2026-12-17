@@ -53,6 +53,25 @@ export function isOpenInlineMarkdownUri(uri: Uri): boolean {
     return openInlineMarkdownUris.has(uri.toString());
 }
 
+/** Both git and file URIs for one path are open in inline custom editors. */
+export function hasOpenInlineGitFilePair(path: string): boolean {
+    let git = false;
+    let file = false;
+    for (const openKey of openInlineMarkdownUris) {
+        const candidate = Uri.parse(openKey);
+        if (candidate.path !== path) {
+            continue;
+        }
+        if (candidate.scheme === "git") {
+            git = true;
+        }
+        if (candidate.scheme === "file") {
+            file = true;
+        }
+    }
+    return git && file;
+}
+
 /** Other side of a git/file pair when both are open in the inline custom editor. */
 export function findOpenInlineMarkdownPeer(uri: Uri): Uri | undefined {
     if (uri.scheme !== "git" && uri.scheme !== "file") {
