@@ -45,6 +45,13 @@ function textDocument(uri: Uri, text: string): TextDocument {
     } as unknown as TextDocument;
 }
 
+function expectNoNavigationCommands(): void {
+    const calls = vi
+        .mocked(commands.executeCommand)
+        .mock.calls.filter(([command]) => command !== "setContext");
+    expect(calls).toEqual([]);
+}
+
 function panel(): { html: string[]; dispose: ReturnType<typeof vi.fn>; view: WebviewPanel } {
     const html: string[] = [];
     const dispose = vi.fn();
@@ -98,7 +105,7 @@ describe("MarkdownInlineProvider git open", () => {
         expect(boot.diff?.kind).toBe("added");
         expect(boot.diff?.lines).toEqual([0]);
         expect(opened.dispose).not.toHaveBeenCalled();
-        expect(commands.executeCommand).not.toHaveBeenCalled();
+        expectNoNavigationCommands();
     });
 
     it("keeps the original side of a diff read-only", async () => {
@@ -125,7 +132,7 @@ describe("MarkdownInlineProvider git open", () => {
         const boot = bootFrom(opened.html[0] ?? "");
         expect(boot.readonly).toBe(true);
         expect(boot.diff?.kind).toBe("removed");
-        expect(commands.executeCommand).not.toHaveBeenCalled();
+        expectNoNavigationCommands();
     });
 
     it("opens a git history file in the inline editor as read-only", async () => {
@@ -144,7 +151,7 @@ describe("MarkdownInlineProvider git open", () => {
         expect(boot.content).toContain("head");
         expect(boot.diff).toBeUndefined();
         expect(opened.dispose).not.toHaveBeenCalled();
-        expect(commands.executeCommand).not.toHaveBeenCalled();
+        expectNoNavigationCommands();
     });
 
     it("leaves a normal editor unmarked when that file is also open as its own tab", async () => {
@@ -156,10 +163,7 @@ describe("MarkdownInlineProvider git open", () => {
         ];
         mutableWindow.tabGroups.all = [
             {
-                tabs: [
-                    { input: new TabInputText(modified) },
-                    { input: { original, modified } },
-                ],
+                tabs: [{ input: new TabInputText(modified) }, { input: { original, modified } }],
             },
         ];
         const opened = panel();
@@ -178,6 +182,6 @@ describe("MarkdownInlineProvider git open", () => {
         const boot = bootFrom(opened.html[0] ?? "");
         expect(boot.readonly).toBe(false);
         expect(boot.diff).toBeUndefined();
-        expect(commands.executeCommand).not.toHaveBeenCalled();
+        expectNoNavigationCommands();
     });
 });

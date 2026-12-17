@@ -31,6 +31,15 @@ describe("inlineMarkdownEditorActive", () => {
             expect(isInlineMarkdownEditorTabInput(input)).toBe(true);
         });
 
+        it("matches plain-object custom tab inputs", () => {
+            expect(
+                isInlineMarkdownEditorTabInput({
+                    viewType: MARKDOWN_INLINE_VIEW_TYPE,
+                    uri: Uri.file("/proj/readme.md"),
+                }),
+            ).toBe(true);
+        });
+
         it("rejects text tabs and other custom editors", () => {
             expect(
                 isInlineMarkdownEditorTabInput(new TabInputText(Uri.file("/proj/readme.md"))),

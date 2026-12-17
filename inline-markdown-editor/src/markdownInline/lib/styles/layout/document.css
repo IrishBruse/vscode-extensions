@@ -25,6 +25,8 @@ body {
 }
 
 .inline-md-root {
+    container-type: inline-size;
+    container-name: inline-md-editor;
     position: relative;
     overflow: hidden;
     cursor: default;
@@ -57,4 +59,11 @@ body {
     max-width: 100%;
     height: 100%;
     margin-inline: auto;
+}
+
+/* Side-by-side diff and narrow windows: use the full pane width. */
+@container inline-md-editor (max-width: 720px) {
+    .inline-md-column {
+        width: 100%;
+    }
 }

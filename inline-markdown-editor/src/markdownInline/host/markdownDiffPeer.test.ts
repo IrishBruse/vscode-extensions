@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
-import { TabInputText, TabInputTextDiff, Uri, window } from "vscode";
+import { TabInputCustom, TabInputText, TabInputTextDiff, Uri, window } from "vscode";
 import { hasStandaloneMarkdownTab, markdownDiffPeer, urisFromTabInput } from "./markdownDiffPeer";
+
+const INLINE_MARKDOWN_VIEW_TYPE = "inline-markdown-editor.markdownInline";
 
 const mutableWindow = window as unknown as {
     tabGroups: { all: { tabs: { input: unknown }[] }[] };
@@ -38,12 +40,49 @@ describe("markdownDiffPeer", () => {
         expect(markdownDiffPeer(result)).toEqual({ role: "modified", other: base });
     });
 
+    it("pairs git and file inline custom editors in the same group", () => {
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const modified = Uri.file("/proj/readme.md");
+        mutableWindow.tabGroups.all = [
+            {
+                tabs: [
+                    { input: new TabInputCustom(original, INLINE_MARKDOWN_VIEW_TYPE) },
+                    { input: new TabInputCustom(modified, INLINE_MARKDOWN_VIEW_TYPE) },
+                ],
+            },
+        ];
+
+        expect(hasStandaloneMarkdownTab(modified)).toBe(false);
+        expect(markdownDiffPeer(modified)).toEqual({ role: "modified", other: original });
+        expect(markdownDiffPeer(original)).toEqual({ role: "original", other: modified });
+    });
+
+    it("pairs plain-object custom tab inputs like the extension host delivers", () => {
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const modified = Uri.file("/proj/readme.md");
+        mutableWindow.tabGroups.all = [
+            {
+                tabs: [
+                    {
+                        input: { viewType: INLINE_MARKDOWN_VIEW_TYPE, uri: original },
+                    },
+                    {
+                        input: { viewType: INLINE_MARKDOWN_VIEW_TYPE, uri: modified },
+                    },
+                ],
+            },
+        ];
+
+        expect(hasStandaloneMarkdownTab(modified)).toBe(false);
+        expect(markdownDiffPeer(modified)).toEqual({ role: "modified", other: original });
+    });
+
     it("treats a normal markdown tab as standalone", () => {
         const uri = Uri.file("/proj/readme.md");
         mutableWindow.tabGroups.all = [{ tabs: [{ input: new TabInputText(uri) }] }];
 
         expect(hasStandaloneMarkdownTab(uri)).toBe(true);
-        expect(hasStandaloneMarkdownTab(Uri.file("/proj/other.md"))).toBe(false);
+        expect(hasStandaloneMarkdownTab(Uri.file("/proj/other.md"))).toBe(true);
     });
 
     it("lists uris from text diffs and multi-diff tabs", () => {

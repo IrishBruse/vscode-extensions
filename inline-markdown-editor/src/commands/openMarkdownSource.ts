@@ -1,14 +1,18 @@
-import { commands, window } from "vscode";
+import { commands, window, type Uri } from "vscode";
 import { getActiveMarkdownUri } from "../markdownInline/host";
 
-export async function openMarkdownSource(): Promise<void> {
-    const uri = getActiveMarkdownUri();
+export async function openMarkdownSource(resource?: Uri): Promise<void> {
+    const uri = resource ?? getActiveMarkdownUri();
     if (!uri) {
         return;
     }
 
     const activeTab = window.tabGroups.activeTabGroup.activeTab;
-    await commands.executeCommand("vscode.openWith", uri, "default", {
-        viewColumn: activeTab?.group.viewColumn,
-    });
+    const viewColumn = activeTab?.group.viewColumn;
+    await commands.executeCommand(
+        "vscode.openWith",
+        uri,
+        "default",
+        viewColumn === undefined ? { override: true } : { override: true, viewColumn },
+    );
 }

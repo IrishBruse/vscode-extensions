@@ -13,6 +13,13 @@ const mutableWorkspace = workspace as unknown as {
     onDidChangeTextDocument: ReturnType<typeof vi.fn>;
 };
 
+function expectNoNavigationCommands(): void {
+    const calls = vi
+        .mocked(commands.executeCommand)
+        .mock.calls.filter(([command]) => command !== "setContext");
+    expect(calls).toEqual([]);
+}
+
 function bootFrom(html: string): {
     readonly: boolean;
     content: string;
@@ -87,7 +94,7 @@ describe("MarkdownInlineProvider diff views", () => {
         expect(boot.listItemGap).toBe(true);
         expect(boot.content).toContain("Keep");
         expect(boot.diff?.removedBlocks.map((block) => block.text)).toEqual(["Gone"]);
-        expect(commands.executeCommand).not.toHaveBeenCalled();
+        expectNoNavigationCommands();
     });
 
     it("opens both sides of a side-by-side diff and keeps the original read-only", async () => {
@@ -115,6 +122,6 @@ describe("MarkdownInlineProvider diff views", () => {
         expect(modifiedBoot.readonly).toBe(false);
         expect(modifiedBoot.content).toContain("After");
         expect(modifiedBoot.diff?.kind).toBe("added");
-        expect(commands.executeCommand).not.toHaveBeenCalled();
+        expectNoNavigationCommands();
     });
 });

@@ -1,7 +1,7 @@
 {
     "name": "inline-markdown-editor",
     "displayName": "Inline Markdown Editor",
-    "version": "0.8.11",
+    "version": "0.8.20",
     "description": "Edit Markdown with formatted preview that reveals source where you click.",
     "categories": [
         "Other"
@@ -136,12 +136,12 @@
             "editor/title": [
                 {
                     "command": "inline-markdown-editor.openMarkdownInline",
-                    "when": "resourceExtname == .md && !inlineMarkdownEditor.active",
+                    "when": "resourceLangId == markdown && activeCustomEditorId != 'inline-markdown-editor.markdownInline' && !inlineMarkdownEditor.active",
                     "group": "navigation"
                 },
                 {
                     "command": "inline-markdown-editor.openMarkdownSource",
-                    "when": "resourceExtname == .md && inlineMarkdownEditor.active",
+                    "when": "activeCustomEditorId == 'inline-markdown-editor.markdownInline' || inlineMarkdownEditor.active",
                     "group": "navigation"
                 }
             ]

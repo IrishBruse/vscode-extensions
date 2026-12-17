@@ -1,3 +1,4 @@
+import { describeDiffPaint, diffPaintSummary, logDiff } from "./diff/debug";
 import type { DiffPaint } from "./diff/lineChanges";
 import { mountInlineEditor } from "./editor";
 import { loadDeferredEditorStyles } from "./loadDeferredEditorStyles";
@@ -94,6 +95,13 @@ function readMessageSecret(): string {
 const vscode = acquireVsCodeApi();
 const messageSecret = readMessageSecret();
 const boot = readBootState();
+logDiff("webview.boot", {
+    documentVersion: boot.documentVersion,
+    readOnly: boot.readonly,
+    bootDiffValid: describeDiffPaint(boot.diff) === undefined,
+    bootDiffReject: describeDiffPaint(boot.diff) ?? null,
+    ...diffPaintSummary(boot.diff),
+});
 const parent = document.querySelector("#editor");
 if (!(parent instanceof HTMLElement)) {
     throw new Error("Missing #editor");
@@ -180,14 +188,28 @@ window.addEventListener("message", (event: MessageEvent) => {
         return;
     }
     if (record.type === "update" && typeof record.content === "string") {
+        const diff = isDiffPaint(record.diff) ? record.diff : undefined;
+        logDiff("webview.message.update", {
+            contentLength: record.content.length,
+            hasDiffField: "diff" in record,
+            diffValid: diff !== undefined,
+            diffReject: diff === undefined ? (describeDiffPaint(record.diff) ?? "cleared") : null,
+            ...diffPaintSummary(diff),
+        });
         editor.setDocument(record.content);
-        if (isDiffPaint(record.diff)) {
-            editor.setDiff(record.diff);
-        }
+        editor.setDiff(diff);
         editor.revealEditor();
     }
-    if (record.type === "diff" && isDiffPaint(record.diff)) {
-        editor.setDiff(record.diff);
+    if (record.type === "diff") {
+        const diff = isDiffPaint(record.diff) ? record.diff : undefined;
+        logDiff("webview.message.diff", {
+            diffValid: diff !== undefined,
+            diffReject: diff === undefined ? (describeDiffPaint(record.diff) ?? "rejected") : null,
+            ...diffPaintSummary(diff),
+        });
+        if (diff) {
+            editor.setDiff(diff);
+        }
     }
     if (record.type === "reveal" && typeof record.line === "number") {
         editor.revealLine(record.line);

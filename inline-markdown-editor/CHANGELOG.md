@@ -5,6 +5,42 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+## 0.8.20
+
+- **Fix**: The editor title bar shows **Text Editor** (`$(code)`) while the inline custom editor is active, using `activeCustomEditorId` like other custom editors in the repo.
+
+## 0.8.19
+
+- **Fix**: The editor title **Text Editor** button switches back to the raw editor from inline custom and git/working-tree diff views.
+
+## 0.8.18
+
+- **Change**: Markdown diff highlights use the workbench diff editor background colors again instead of hardcoded test tints.
+
+## 0.8.17
+
+- **Fix**: Git/working-tree diff peers when VS Code does not list custom tabs yet, using open inline editors and paired `git:`/`file:` workspace documents.
+
+## 0.8.16
+
+- **Fix**: Git/working-tree diff pairing when tab inputs are plain objects, when the standalone-tab check hid peers, and when the second diff tab opens after the first editor resolves.
+
+## 0.8.15
+
+- **Fix**: Git and workspace markdown diffs paint when both sides use the inline custom editor in one tab group.
+
+## 0.8.14
+
+- **Add**: Diff troubleshooting logs prefixed with `[inline-md-diff]` in the Extension Host and webview consoles.
+
+## 0.8.13
+
+- **Change**: The editor column uses full width when the pane is narrower than 720px instead of staying at 75%.
+
+## 0.8.12
+
+- **Fix**: Markdown diff line and character highlights paint through Monaco overlay decorations, including a single-character added line.
+
 ## 0.8.11
 
 - **Fix**: Fenced code block body text uses the editor foreground instead of inherited syntax blue.

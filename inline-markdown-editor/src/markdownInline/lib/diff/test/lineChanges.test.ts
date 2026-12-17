@@ -2,6 +2,14 @@ import { describe, expect, it } from "vite-plus/test";
 import { paintForModified, paintForOriginal, textLineChanges } from "../lineChanges";
 
 describe("textLineChanges", () => {
+    it("marks a new single-character line as a whole-line add", () => {
+        const changes = textLineChanges("before\n\n", "before\n\ns\n");
+
+        expect(changes.modified.lines).toEqual([2]);
+        expect(changes.modified.inner).toEqual([]);
+        expect(paintForModified(changes, false).lines).toEqual([2]);
+    });
+
     it("marks an added line and maps the unchanged lines", () => {
         const changes = textLineChanges("a\nb\n", "a\nb\nc\n");
 

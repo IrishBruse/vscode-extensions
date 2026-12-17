@@ -14,6 +14,7 @@ import { beginTwoPhaseOpen } from "./editorBoot";
 import { createLargeDocumentFit } from "./editorFit";
 import { markdownFrontMatterLanguageId, readFrontMatter, skillMarkdownLanguageId } from "./skill";
 import type { Scope } from "./document/types";
+import { diffPaintSummary, logDiff } from "./diff/debug";
 import type { DiffPaint } from "./diff/lineChanges";
 import { tryRevealHeadingFragment } from "./markdown/link/fragment";
 
@@ -794,6 +795,7 @@ export function mountInlineEditor(
         const current = editor.getModel();
         const lineCount = current?.getLineCount() ?? 0;
         if (!diff) {
+            logDiff("editor.setDiff.clear", { lineCount });
             diffDecorations.clear();
             fitContent();
             return;
@@ -803,19 +805,25 @@ export function mountInlineEditor(
         const charClass =
             diff.kind === "added" ? "inline-md-diff-char-added" : "inline-md-diff-char-removed";
         const overviewColor = diff.kind === "added" ? "#9BB95599" : "#FF000099";
-        diffDecorations.set([
+        let skippedLines = 0;
+        let wholeLineDecorations = 0;
+        let innerDecorations = 0;
+        let skippedInner = 0;
+        const decorationBatch = [
             ...diff.lines.flatMap((line) => {
                 const lineNumber = line + 1;
                 if (lineNumber < 1 || lineNumber > lineCount) {
+                    skippedLines += 1;
                     return [];
                 }
-                const maxColumn = current?.getLineMaxColumn(lineNumber) ?? 1;
-                const lineDecorations: monaco.editor.IModelDeltaDecoration[] = [
+                wholeLineDecorations += 1;
+                return [
                     {
                         range: new monaco.Range(lineNumber, 1, lineNumber, 1),
                         options: {
                             isWholeLine: true,
                             className: lineClass,
+                            zIndex: 1,
                             overviewRuler: {
                                 color: overviewColor,
                                 position: monaco.editor.OverviewRulerLane.Full,
@@ -823,14 +831,6 @@ export function mountInlineEditor(
                         },
                     },
                 ];
-                // Also tint text spans so the color shows above the view-lines layer.
-                if (maxColumn > 1) {
-                    lineDecorations.push({
-                        range: new monaco.Range(lineNumber, 1, lineNumber, maxColumn),
-                        options: { inlineClassName: charClass },
-                    });
-                }
-                return lineDecorations;
             }),
             ...diff.inner.flatMap((span) => {
                 const lineNumber = span.line + 1;
@@ -840,19 +840,32 @@ export function mountInlineEditor(
                     lineNumber > lineCount ||
                     span.endColumn <= span.startColumn
                 ) {
+                    skippedInner += 1;
                     return [];
                 }
                 const maxColumn = current.getLineMaxColumn(lineNumber);
                 const start = Math.max(1, Math.min(span.startColumn + 1, maxColumn));
                 const end = Math.max(start, Math.min(span.endColumn + 1, maxColumn));
+                innerDecorations += 1;
                 return [
                     {
                         range: new monaco.Range(lineNumber, start, lineNumber, end),
-                        options: { inlineClassName: charClass },
+                        options: { className: charClass, zIndex: 1 },
                     },
                 ];
             }),
-        ]);
+        ];
+        diffDecorations.set(decorationBatch);
+        logDiff("editor.setDiff.apply", {
+            lineCount,
+            ...diffPaintSummary(diff),
+            wholeLineDecorations,
+            innerDecorations,
+            skippedLines,
+            skippedInner,
+            decorationCount: decorationBatch.length,
+            removedZoneCount: diff.removedBlocks.length,
+        });
         editor.changeViewZones((accessor) => {
             for (const block of diff.removedBlocks) {
                 const node = document.createElement("div");
@@ -869,6 +882,16 @@ export function mountInlineEditor(
             }
         });
         fitContent();
+        requestAnimationFrame(() => {
+            const root = parent.querySelector(".inline-md-root") ?? parent;
+            const cdr = root.querySelectorAll(
+                ".cdr.inline-md-diff-added, .cdr.inline-md-diff-removed-line, .cdr.inline-md-diff-char-added, .cdr.inline-md-diff-char-removed",
+            );
+            logDiff("editor.setDiff.dom", {
+                cdrCount: cdr.length,
+                removedZoneNodes: root.querySelectorAll(".inline-md-diff-removed").length,
+            });
+        });
     };
     const revealLine = (line: number): void => {
         const current = editor.getModel();

@@ -1,22 +1,17 @@
 /*
  * Use --ib-md-diff-* (not --vscode-diffEditor-*) so webview theme sync cannot
  * copy a transparent workbench value onto .monaco-editor and wipe the tint.
+ * Monaco paints model `className` as `.cdr` divs under `.view-overlays`.
  */
-.monaco-editor .view-overlays .inline-md-diff-added {
-    z-index: 3;
+.inline-md-root .monaco-editor .view-overlays .cdr.inline-md-diff-added,
+.inline-md-root .monaco-editor .view-overlays .cdr.inline-md-diff-char-added {
+    z-index: 0;
     background-color: var(--ib-md-diff-inserted, rgba(155, 185, 85, 0.3));
 }
 
-.monaco-editor .view-overlays .inline-md-diff-removed-line {
-    z-index: 3;
-    background-color: var(--ib-md-diff-removed, rgba(255, 0, 0, 0.3));
-}
-
-.monaco-editor .inline-md-diff-char-added {
-    background-color: var(--ib-md-diff-inserted, rgba(155, 185, 85, 0.3));
-}
-
-.monaco-editor .inline-md-diff-char-removed {
+.inline-md-root .monaco-editor .view-overlays .cdr.inline-md-diff-removed-line,
+.inline-md-root .monaco-editor .view-overlays .cdr.inline-md-diff-char-removed {
+    z-index: 0;
     background-color: var(--ib-md-diff-removed, rgba(255, 0, 0, 0.3));
 }
 

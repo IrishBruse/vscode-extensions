@@ -1,15 +1,16 @@
-import { commands, ExtensionContext, TabInputCustom, window } from "vscode";
-import { urisFromTabInput } from "./markdownDiffPeer";
+import { commands, ExtensionContext, window } from "vscode";
+import { asCustomTabInput, urisFromTabInput } from "./markdownDiffPeer";
 import { MARKDOWN_INLINE_VIEW_TYPE } from "./MarkdownInlineProvider";
 import {
+    getFocusedInlineMarkdownUri,
     isOpenInlineMarkdownUri,
-    setOpenInlineMarkdownDocumentsListener,
+    onOpenInlineMarkdownDocumentsChange,
 } from "./openInlineMarkdownDocuments";
 
 export const INLINE_MARKDOWN_EDITOR_ACTIVE_CONTEXT = "inlineMarkdownEditor.active";
 
 export function isInlineMarkdownEditorTabInput(input: unknown): boolean {
-    return input instanceof TabInputCustom && input.viewType === MARKDOWN_INLINE_VIEW_TYPE;
+    return asCustomTabInput(input)?.viewType === MARKDOWN_INLINE_VIEW_TYPE;
 }
 
 export function isInlineMarkdownEditorActive(): boolean {
@@ -22,7 +23,8 @@ export function isInlineMarkdownEditorActive(): boolean {
             return true;
         }
     }
-    return false;
+    const focused = getFocusedInlineMarkdownUri();
+    return focused !== undefined && isOpenInlineMarkdownUri(focused);
 }
 
 export function syncInlineMarkdownEditorActiveContext(): void {
@@ -34,16 +36,11 @@ export function syncInlineMarkdownEditorActiveContext(): void {
 }
 
 export function registerInlineMarkdownEditorActiveContext(context: ExtensionContext): void {
-    setOpenInlineMarkdownDocumentsListener(() => {
-        syncInlineMarkdownEditorActiveContext();
-    });
     syncInlineMarkdownEditorActiveContext();
     context.subscriptions.push(
-        {
-            dispose: () => {
-                setOpenInlineMarkdownDocumentsListener(undefined);
-            },
-        },
+        onOpenInlineMarkdownDocumentsChange(() => {
+            syncInlineMarkdownEditorActiveContext();
+        }),
         window.tabGroups.onDidChangeTabs(() => {
             syncInlineMarkdownEditorActiveContext();
         }),

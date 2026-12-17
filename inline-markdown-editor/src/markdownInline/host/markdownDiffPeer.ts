@@ -1,4 +1,15 @@
-import { TabInputCustom, TabInputText, TabInputTextDiff, Uri, window } from "vscode";
+import {
+    TabInputCustom,
+    TabInputText,
+    TabInputTextDiff,
+    Uri,
+    window,
+    workspace,
+    type Tab,
+} from "vscode";
+import { findOpenInlineMarkdownPeer } from "./openInlineMarkdownDocuments";
+
+const INLINE_MARKDOWN_VIEW_TYPE = "inline-markdown-editor.markdownInline";
 
 export interface MarkdownDiffPeer {
     readonly role: "original" | "modified";
@@ -50,13 +61,184 @@ function collectPairs(input: unknown, into: DiffPair[]): void {
     }
 }
 
+/** VS Code sometimes delivers tab inputs as plain objects; `instanceof` then fails. */
+export function asCustomTabInput(
+    input: unknown,
+): { readonly viewType: string; readonly uri: Uri } | undefined {
+    if (input instanceof TabInputCustom) {
+        return input;
+    }
+    if (!input || typeof input !== "object") {
+        return undefined;
+    }
+    const record = input as Record<string, unknown>;
+    if (typeof record.viewType !== "string" || !isUriLike(record.uri)) {
+        return undefined;
+    }
+    return { viewType: record.viewType, uri: record.uri };
+}
+
+function asTextTabInput(input: unknown): { readonly uri: Uri } | undefined {
+    if (input instanceof TabInputText) {
+        return input;
+    }
+    if (!input || typeof input !== "object") {
+        return undefined;
+    }
+    const record = input as Record<string, unknown>;
+    if (isUriLike(record.uri) && record.viewType === undefined) {
+        return { uri: record.uri };
+    }
+    return undefined;
+}
+
+export function asTextDiffTabInput(
+    input: unknown,
+): { readonly original: Uri; readonly modified: Uri } | undefined {
+    if (input instanceof TabInputTextDiff) {
+        return input;
+    }
+    if (!input || typeof input !== "object") {
+        return undefined;
+    }
+    const record = input as Record<string, unknown>;
+    if (isUriLike(record.original) && isUriLike(record.modified)) {
+        return { original: record.original, modified: record.modified };
+    }
+    return undefined;
+}
+
+/** Path key for pairing `git:` documents with the workspace `file:` copy. */
+export function markdownPathKey(uri: Uri): string | undefined {
+    if (uri.scheme === "file" || uri.scheme === "git") {
+        return uri.path;
+    }
+    return undefined;
+}
+
+function allEditorTabs(): Tab[] {
+    return window.tabGroups.all.flatMap((group) => [...group.tabs]);
+}
+
+function pairFromInlineCustomEditors(tabs: readonly Tab[]): DiffPair | undefined {
+    let gitUri: Uri | undefined;
+    let fileUri: Uri | undefined;
+    for (const tab of tabs) {
+        const custom = asCustomTabInput(tab.input);
+        if (!custom || custom.viewType !== INLINE_MARKDOWN_VIEW_TYPE) {
+            continue;
+        }
+        const pathKey = markdownPathKey(custom.uri);
+        if (!pathKey) {
+            continue;
+        }
+        if (custom.uri.scheme === "git") {
+            gitUri = custom.uri;
+        }
+        if (custom.uri.scheme === "file") {
+            fileUri = custom.uri;
+        }
+    }
+    if (gitUri && fileUri && gitUri.path === fileUri.path) {
+        return { original: gitUri, modified: fileUri };
+    }
+    return undefined;
+}
+
+function pairFromWorkspaceDocuments(path: string): DiffPair | undefined {
+    let gitUri: Uri | undefined;
+    let fileUri: Uri | undefined;
+    for (const document of workspace.textDocuments) {
+        if (document.uri.path !== path) {
+            continue;
+        }
+        if (document.uri.scheme === "git") {
+            gitUri = document.uri;
+        }
+        if (document.uri.scheme === "file") {
+            fileUri = document.uri;
+        }
+    }
+    if (!gitUri || !fileUri) {
+        return undefined;
+    }
+    return { original: gitUri, modified: fileUri };
+}
+
+function peerFromOpenInlineEditors(uri: Uri): MarkdownDiffPeer | undefined {
+    const other = findOpenInlineMarkdownPeer(uri);
+    if (!other) {
+        return undefined;
+    }
+    const pair =
+        uri.scheme === "git"
+            ? { original: uri, modified: other }
+            : { original: other, modified: uri };
+    return roleInPair(uri, pair);
+}
+
+export function hasExplicitTextEditorTab(uri: Uri): boolean {
+    for (const tab of allEditorTabs()) {
+        const text = asTextTabInput(tab.input);
+        if (text && sameMarkdownResource(text.uri, uri)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function pairsInTabGroup(tabs: readonly Tab[]): DiffPair[] {
+    const pairs: DiffPair[] = [];
+    for (const tab of tabs) {
+        const textDiff = asTextDiffTabInput(tab.input);
+        if (textDiff) {
+            pairs.push(textDiff);
+        }
+        collectPairs(tab.input, pairs);
+    }
+    const customPair = pairFromInlineCustomEditors(tabs);
+    if (customPair) {
+        pairs.push(customPair);
+    }
+    return pairs;
+}
+
+function roleInPair(uri: Uri, pair: DiffPair): MarkdownDiffPeer | undefined {
+    if (sameMarkdownResource(pair.modified, uri) && !sameMarkdownResource(pair.original, uri)) {
+        return { role: "modified", other: pair.original };
+    }
+    if (sameMarkdownResource(pair.original, uri) && !sameMarkdownResource(pair.modified, uri)) {
+        return { role: "original", other: pair.modified };
+    }
+    const key = markdownPathKey(uri);
+    if (!key || pair.original.path !== pair.modified.path || pair.original.path !== key) {
+        return undefined;
+    }
+    if (uri.scheme === "file") {
+        return { role: "modified", other: pair.original };
+    }
+    if (uri.scheme === "git") {
+        return { role: "original", other: pair.modified };
+    }
+    return undefined;
+}
+
 /** URIs shown by a tab input, including text/custom tabs and diff/merge pairs. */
 export function urisFromTabInput(input: unknown): Uri[] {
-    if (input instanceof TabInputCustom || input instanceof TabInputText) {
+    const custom = asCustomTabInput(input);
+    if (custom) {
+        return [custom.uri];
+    }
+    if (input instanceof TabInputText) {
         return [input.uri];
     }
-    if (input instanceof TabInputTextDiff) {
-        return [input.original, input.modified];
+    const textDiff = asTextDiffTabInput(input);
+    if (textDiff) {
+        return [textDiff.original, textDiff.modified];
+    }
+    const text = asTextTabInput(input);
+    if (text) {
+        return [text.uri];
     }
     const pairs: DiffPair[] = [];
     collectPairs(input, pairs);
@@ -68,40 +250,111 @@ export function urisFromTabInput(input: unknown): Uri[] {
 }
 
 export function hasStandaloneMarkdownTab(uri: Uri): boolean {
+    let sawUri = false;
+    const globalInlinePair = pairFromInlineCustomEditors(allEditorTabs());
     for (const group of window.tabGroups.all) {
+        const inlinePair = pairFromInlineCustomEditors(group.tabs) ?? globalInlinePair;
         for (const tab of group.tabs) {
             const input = tab.input;
-            if (
-                (input instanceof TabInputCustom || input instanceof TabInputText) &&
-                sameMarkdownResource(input.uri, uri)
-            ) {
+            const text = asTextTabInput(input);
+            if (text && sameMarkdownResource(text.uri, uri)) {
                 return true;
             }
+            const custom = asCustomTabInput(input);
+            if (!custom || custom.viewType !== INLINE_MARKDOWN_VIEW_TYPE) {
+                continue;
+            }
+            if (!sameMarkdownResource(custom.uri, uri)) {
+                continue;
+            }
+            sawUri = true;
+            if (inlinePair && roleInPair(uri, inlinePair)) {
+                continue;
+            }
+            return true;
         }
     }
-    return false;
+    return !sawUri;
 }
 
 export function markdownDiffPeer(uri: Uri): MarkdownDiffPeer | undefined {
+    if (hasExplicitTextEditorTab(uri)) {
+        return undefined;
+    }
     for (const group of window.tabGroups.all) {
-        for (const tab of group.tabs) {
-            const pairs: DiffPair[] = [];
-            collectPairs(tab.input, pairs);
-            for (const pair of pairs) {
-                if (
-                    sameMarkdownResource(pair.modified, uri) &&
-                    !sameMarkdownResource(pair.original, uri)
-                ) {
-                    return { role: "modified", other: pair.original };
-                }
-                if (
-                    sameMarkdownResource(pair.original, uri) &&
-                    !sameMarkdownResource(pair.modified, uri)
-                ) {
-                    return { role: "original", other: pair.modified };
-                }
+        for (const pair of pairsInTabGroup(group.tabs)) {
+            const role = roleInPair(uri, pair);
+            if (role) {
+                return role;
+            }
+        }
+    }
+    const globalCustom = pairFromInlineCustomEditors(allEditorTabs());
+    if (globalCustom) {
+        const role = roleInPair(uri, globalCustom);
+        if (role) {
+            return role;
+        }
+    }
+    const openInline = peerFromOpenInlineEditors(uri);
+    if (openInline) {
+        return openInline;
+    }
+    const key = markdownPathKey(uri);
+    if (key) {
+        const documents = pairFromWorkspaceDocuments(key);
+        if (documents) {
+            const role = roleInPair(uri, documents);
+            if (role) {
+                return role;
             }
         }
     }
     return undefined;
+}
+
+/** Snapshot open tabs for diff troubleshooting logs. */
+export function markdownDiffTabSnapshot(): object[] {
+    return window.tabGroups.all.flatMap((group, groupIndex) =>
+        group.tabs.map((tab, tabIndex) => {
+            const input = tab.input;
+            const base = {
+                group: groupIndex,
+                tab: tabIndex,
+                inputKind:
+                    input instanceof TabInputTextDiff
+                        ? "textDiff"
+                        : input instanceof TabInputCustom
+                          ? "custom"
+                          : input instanceof TabInputText
+                            ? "text"
+                            : typeof input,
+            };
+            const custom = asCustomTabInput(input);
+            if (custom) {
+                return {
+                    ...base,
+                    viewType: custom.viewType,
+                    scheme: custom.uri.scheme,
+                    path: custom.uri.path,
+                };
+            }
+            if (input instanceof TabInputText) {
+                return { ...base, scheme: input.uri.scheme, path: input.uri.path };
+            }
+            const textDiff = asTextDiffTabInput(input);
+            if (textDiff) {
+                return {
+                    ...base,
+                    inputKind: "textDiff",
+                    original: textDiff.original.toString(),
+                    modified: textDiff.modified.toString(),
+                };
+            }
+            return {
+                ...base,
+                uris: urisFromTabInput(input).map((entry) => entry.toString()),
+            };
+        }),
+    );
 }
