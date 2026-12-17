@@ -93,10 +93,16 @@ export default defineConfig({
         minify: true,
         chunkSizeWarningLimit: 10_000,
         rollupOptions: {
-            input: path.join(dir, "lib/webview.ts"),
+            // `styles-boot` exists so Monaco + preview CSS always emit as editor.css
+            // even when the webview loads that sheet via a deferred <link>.
+            input: {
+                editor: path.join(dir, "lib/webview.ts"),
+                "styles-boot": path.join(dir, "lib/styles/bundle.ts"),
+            },
             output: {
                 format: "es",
-                entryFileNames: "editor.js",
+                entryFileNames: (chunk) =>
+                    chunk.name === "styles-boot" ? "styles-boot.js" : "editor.js",
                 chunkFileNames: "[name]-[hash].js",
                 assetFileNames: "editor[extname]",
                 // Mermaid is one lazy chunk. Keep Vite's preload helper in its own chunk.

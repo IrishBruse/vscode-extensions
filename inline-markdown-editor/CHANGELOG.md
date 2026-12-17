@@ -5,6 +5,10 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+## 0.8.3
+
+- **Fix**: The editor shell shows before the full Monaco stylesheet finishes loading.
+
 ## 0.8.2
 
 - **Fix**: The title bar shows Open Text Editor while the inline markdown editor is open, including a markdown diff.

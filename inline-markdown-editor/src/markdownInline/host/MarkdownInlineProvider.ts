@@ -128,9 +128,9 @@ function getEditorHtml(
         content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; font-src ${webview.cspSource}; img-src ${webview.cspSource} https: data:; script-src 'nonce-${nonce}' ${webview.cspSource}; worker-src ${webview.cspSource};" />
     <meta name="inline-md-message-secret" content="${messageSecret}" />
     <meta name="inline-md-worker" content="${workerUri.toString().replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" />
+    <meta name="inline-md-style" content="${styleUri.toString().replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" />
     <meta id="inline-md-state" content="${initialState}" />
     <base href="${baseUri.toString()}" />
-    <link rel="stylesheet" href="${styleUri.toString()}" />
     <style>
         :root {
             ${colorVars}
@@ -138,8 +138,26 @@ function getEditorHtml(
         html,
         body,
         #editor {
+            box-sizing: border-box;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
             background: var(--vscode-editor-background, #1e1e1e);
             color: var(--vscode-editor-foreground, #d4d4d4);
+            font-family: var(
+                --vscode-editor-font-family,
+                ui-monospace,
+                SFMono-Regular,
+                Menlo,
+                Consolas,
+                monospace
+            );
+            font-size: var(--vscode-editor-font-size, 14px);
+        }
+        .inline-md-root.inline-md-booting {
+            opacity: 0;
+            pointer-events: none;
         }
     </style>
     <title>Inline Markdown (ib-utilities)</title>

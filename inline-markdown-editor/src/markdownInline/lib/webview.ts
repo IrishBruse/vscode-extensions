@@ -1,8 +1,8 @@
 import type { DiffPaint } from "./diff/lineChanges";
 import { mountInlineEditor } from "./editor";
+import { loadDeferredEditorStyles } from "./loadDeferredEditorStyles";
 import { tryRevealHeadingFragment } from "./markdown/link/fragment";
 import { installWebviewThemeSync, webviewThemeTargets } from "./webviewTheme";
-import "./styles/editor.css";
 
 interface VsCodeApi {
     postMessage(message: unknown): void;
@@ -160,6 +160,8 @@ const editor = mountInlineEditor(parent, {
         });
     },
 });
+
+loadDeferredEditorStyles();
 
 const stopWebviewThemeSync = installWebviewThemeSync(() => webviewThemeTargets(parent));
 

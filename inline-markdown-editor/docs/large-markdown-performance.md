@@ -22,9 +22,15 @@ When the full text starts with the current model value, `setDocument` appends th
 That avoids a second full `setValue` line-break rebuild after the prefix model.
 A non-prefix rewrite still uses `setValue`.
 
+## Stylesheet
+
+The webview HTML ships only critical shell CSS.
+The full `editor.css` (Monaco plus preview rules) loads after Monaco mounts, so stylesheet parse stays off the first paint path.
+
 ## What still costs
 
 The first Monaco model build for a full replace (no prefix append) still builds line breaks for every line.
+Parsing `editor.js` still dominates cold open.
 Table HTML in the paint window can still add a long task when a large table is visible.
 Scroll with a warm scope cache stays out of full-document micromark.
 

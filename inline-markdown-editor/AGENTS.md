@@ -33,3 +33,10 @@ Shared scripts are documented in the root `AGENTS.md`.
 - `check:markdown-inline` type-checks `src/markdownInline` and runs browser tests
 - `fetch-markdown-large-fixtures` refreshes gitignored large fixtures under `docs/tests/markdown/large/`
 - `screenshots` captures committed README images under `docs/` from the browser playground (no VS Code required)
+
+## Local install
+
+Before any local VSIX install, bump `package.json` version and stamp `CHANGELOG.md` (`## Unreleased` → `## x.y.z`).
+Then run `node dev/install-local.mjs --package inline-markdown-editor` from the repo root (or `vp -C inline-markdown-editor run install`).
+Reload the editor window after install.
+Done when the installed VSIX version matches `package.json`.

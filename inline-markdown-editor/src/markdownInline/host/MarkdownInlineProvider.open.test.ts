@@ -94,9 +94,13 @@ describe("MarkdownInlineProvider open", () => {
             onCancellationRequested: () => ({ dispose: () => undefined }),
         });
 
-        const boot = bootFrom(opened.html[0] ?? "");
+        const html = opened.html[0] ?? "";
+        const boot = bootFrom(html);
         expect(boot.content).toBe(text);
         expect(boot.contentComplete).toBe(true);
+        expect(html).toContain('name="inline-md-style"');
+        expect(html).not.toMatch(/<link\s+rel="stylesheet"/);
+        expect(html).toContain(".inline-md-root.inline-md-booting");
     });
 
     it("puts only the fast-open prefix of a long file in the first html", async () => {

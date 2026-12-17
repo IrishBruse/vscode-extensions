@@ -1,4 +1,4 @@
-import "../lib/styles/editor.css";
+import "../lib/styles/bundle";
 import { mountInlineEditor, type InlineEditorHandle } from "..";
 import { lineForHeadingFragment, tryRevealHeadingFragment } from "../lib/markdown/link/fragment";
 import { isSkillMarkdownPath } from "../skill";
