@@ -5,6 +5,13 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+- **Fix**: Wrapped YAML front matter value lines indent with the start of the value after `key:`.
+
+## 0.8.22
+
+- **Fix**: YAML front matter keys, values, and booleans are syntax-highlighted again in normal markdown and skill documents.
+- **Fix**: Skill front matter validation no longer paints inline errors on opening or closing `---` fence lines.
+
 ## 0.8.21
 
 - **Fix**: Inline markdown opens again when a retained webview left a stale stylesheet link, and normal file opens no longer attach git diff paint because a `git:` document stayed in memory.

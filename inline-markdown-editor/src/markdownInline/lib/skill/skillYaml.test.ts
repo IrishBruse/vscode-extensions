@@ -3,6 +3,7 @@ import {
     markdownFrontMatterLanguageId,
     paintYamlFrontMatter,
     skillMarkdownLanguageId,
+    yamlFrontMatterWrapIndentColumns,
 } from "./skillYaml";
 
 const source = `---
@@ -143,5 +144,21 @@ describe("paintYamlFrontMatter", () => {
             RegExp.prototype.exec = savedExec;
             String.prototype.indexOf = savedIndexOf;
         }
+    });
+});
+
+describe("yamlFrontMatterWrapIndentColumns", () => {
+    it("indents wrapped lines with the inline value column", () => {
+        expect(yamlFrontMatterWrapIndentColumns("name: markdown-lint", 4)).toBe(6);
+        expect(
+            yamlFrontMatterWrapIndentColumns(
+                "description: Format and lint markdown with the rumdl CLI.",
+                4,
+            ),
+        ).toBe(13);
+        expect(yamlFrontMatterWrapIndentColumns("---", 4)).toBe(0);
+        expect(yamlFrontMatterWrapIndentColumns("description: >-", 4)).toBe(0);
+        expect(yamlFrontMatterWrapIndentColumns("description:", 4)).toBe(0);
+        expect(yamlFrontMatterWrapIndentColumns("# note", 4)).toBe(0);
     });
 });

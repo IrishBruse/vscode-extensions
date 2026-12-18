@@ -15,8 +15,6 @@ export const Commands = {
 
     CopyPrUrl: `ib-utilities.copyPrUrl`,
 
-    OpenChangesFile: `ib-utilities.openChangesFile`,
-
     OpenPrReview: `ib-utilities.openPrReview`,
 
     RefreshSnippetView: `ib-utilities.refreshSnippetView`,
@@ -34,12 +32,6 @@ export const Commands = {
     OpenMermaidSource: `ib-utilities.openMermaidSource`,
 
     OpenMermaidMarkdownPreview: `ib-utilities.openMermaidMarkdownPreview`,
-
-    ShowGitHelpers: `ib-utilities.showGitHelpers`,
-
-    RefreshGitHelpers: `ib-utilities.refreshGitHelpers`,
-
-    GitHelpersRefreshing: `ib-utilities.gitHelpersRefreshing`,
 
     DiffWithBase: `ib-utilities.diffWithBase`,
 
@@ -63,6 +55,10 @@ export const Commands = {
 
     KillLocalPort: `ib-utilities.killLocalPort`,
 
+    RefreshTerminalAgents: `ib-utilities.refreshTerminalAgents`,
+
+    FocusTerminalAgent: `ib-utilities.focusTerminalAgent`,
+
     ViewSnippetContainer: `workbench.view.snippetContainer`,
 } as const;
 
@@ -75,9 +71,9 @@ export const ViewContainers = {
 export const Views = {
     SnippetView: `snippetView`,
 
-    IbUtilitiesGitHelpers: `ib-utilities.gitHelpers`,
-
     LocalPorts: `ib-utilities.localPorts`,
+
+    TerminalAgents: `ib-utilities.terminalAgents`,
 } as const;
 
 export const Configuration = {
@@ -86,8 +82,6 @@ export const Configuration = {
     GeneratedLanguageMappings: `ib-utilities.generatedLanguageMappings`,
 
     GithubGhPath: `ib-utilities.github.ghPath`,
-
-    GitHelpersDebugMode: `ib-utilities.gitHelpers.debugMode`,
 } as const;
 
 export const contributedLanguageIdToExtension: Record<string, string> = {

@@ -108,6 +108,15 @@ describe("normal markdown front matter", () => {
 
     it("does not offer skill properties or show a skill error", async () => {
         expect(await page.locator(".inline-md-skill-error-message").count()).toBe(0);
+        const openerErrors = await page.evaluate(() => {
+            const opener = document.querySelector("#editor .view-line:first-child");
+            if (!opener) {
+                return 0;
+            }
+            return opener.querySelectorAll(".inline-md-skill-error, .inline-md-skill-error-message")
+                .length;
+        });
+        expect(openerErrors).toBe(0);
         await page.evaluate(() => {
             const api = (
                 window as unknown as {

@@ -6,10 +6,11 @@ import { openMermaidPreview } from "./commands/openMermaidPreview";
 import { openMermaidSource } from "./commands/openMermaidSource";
 import { activateRelativeGoTo, relativeGoTo } from "./commands/relativeGoTo";
 import { terminalPaste } from "./commands/terminalPaste";
-import { GitHelpersViewProvider } from "./gitHelpers/GitHelpersView";
+import { activateGitCommands } from "./lib/git/activateGitCommands";
 import { registerMermaidCustomEditor } from "./mermaidEditor/MermaidCustomEditorProvider";
 import { registerMarkdownMermaidFeatures } from "./mermaidEditor/registerMarkdownMermaid";
 import { LocalPortsViewProvider } from "./ports/LocalPortsView";
+import { TerminalAgentsViewProvider } from "./terminalAgents/TerminalAgentsView";
 import { SnippetViewProvider } from "./snippetEditor/SnippetView";
 import { copyScmResourcePath, copyScmResourceRelativePath } from "./scm/copyResourcePath";
 import { copyGithubHeadFileUrl } from "./scm/copyGithubHeadFileUrl";
@@ -37,8 +38,9 @@ export function activate(context: ExtensionContext) {
     context.subscriptions.push(
         window.tabGroups.onDidChangeTabs(() => syncBranchDiffWorkingTreeFiles()),
     );
-    GitHelpersViewProvider.activate(context);
+    activateGitCommands(context);
     LocalPortsViewProvider.activate(context);
+    TerminalAgentsViewProvider.activate(context);
 }
 
 export function deactivate(): Promise<void> {

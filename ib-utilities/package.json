@@ -1,7 +1,7 @@
 {
     "name": "ib-utilities",
     "displayName": "IrishBruse's Utilities",
-    "version": "0.31.0",
+    "version": "0.33.5",
     "description": "A collection of utilities made by me",
     "categories": [
         "Other"
@@ -69,11 +69,6 @@
                     "type": "string",
                     "default": "",
                     "description": "Absolute path to the GitHub CLI (gh) executable. Leave empty to use gh from PATH."
-                },
-                "ib-utilities.gitHelpers.debugMode": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "Show Git Helpers with mock PR, checks, and change stats for UI development and testing."
                 }
             }
         },
@@ -161,6 +156,11 @@
                     "id": "snippetContainer",
                     "title": "Snippet Manager",
                     "icon": "media/snippet_icon.svg"
+                },
+                {
+                    "id": "terminalAgents",
+                    "title": "Agents",
+                    "icon": "$(terminal)"
                 }
             ],
             "panel": [
@@ -187,13 +187,12 @@
                     "icon": "media/ports_icon.svg"
                 }
             ],
-            "scm": [
+            "terminalAgents": [
                 {
-                    "id": "ib-utilities.gitHelpers",
-                    "name": "Git Helpers",
-                    "icon": "$(git-branch)",
-                    "contextualTitle": "Git Helpers",
-                    "visibility": "visible"
+                    "id": "ib-utilities.terminalAgents",
+                    "name": "Agents",
+                    "contextualTitle": "Terminal agents",
+                    "icon": "$(terminal)"
                 }
             ]
         },
@@ -215,8 +214,8 @@
             },
             {
                 "command": "ib-utilities.openPR",
-                "title": "Open Pull Request",
-                "shortTitle": "Open PR",
+                "title": "Open on GitHub",
+                "shortTitle": "Open on GitHub",
                 "icon": "$(github)"
             },
             {
@@ -242,11 +241,6 @@
                 "title": "Copy Pull Request URL",
                 "shortTitle": "Copy PR URL",
                 "icon": "$(copy)"
-            },
-            {
-                "command": "ib-utilities.openChangesFile",
-                "title": "Open Changed File Diff",
-                "shortTitle": "Open file diff"
             },
             {
                 "command": "ib-utilities.openPrReview",
@@ -299,24 +293,6 @@
                 "command": "ib-utilities.openMermaidMarkdownPreview",
                 "title": "Open Mermaid Preview",
                 "shortTitle": "Open Preview"
-            },
-            {
-                "command": "ib-utilities.showGitHelpers",
-                "title": "Show Git Helpers",
-                "shortTitle": "Git Helpers",
-                "icon": "$(git-branch)"
-            },
-            {
-                "command": "ib-utilities.refreshGitHelpers",
-                "title": "Refresh Git Helpers",
-                "shortTitle": "Refresh",
-                "icon": "$(refresh)"
-            },
-            {
-                "command": "ib-utilities.gitHelpersRefreshing",
-                "title": "Refreshing Git Helpers",
-                "shortTitle": "Refreshing",
-                "icon": "$(sync~spin)"
             },
             {
                 "command": "ib-utilities.diffWithBase",
@@ -380,6 +356,17 @@
                 "title": "Kill Process on Port",
                 "shortTitle": "Kill",
                 "icon": "$(trash)"
+            },
+            {
+                "command": "ib-utilities.refreshTerminalAgents",
+                "title": "Refresh Agents",
+                "shortTitle": "Refresh",
+                "icon": "$(refresh)"
+            },
+            {
+                "command": "ib-utilities.focusTerminalAgent",
+                "title": "Focus Terminal Agent",
+                "shortTitle": "Focus"
             }
         ],
         "menus": {
@@ -410,6 +397,30 @@
                     "command": "ib-utilities.revertBranchDiffHunk",
                     "when": "ib-utilities.inBranchDiffFile && !editorHasSelection && inDiffEditor",
                     "group": "ib-utilities@0"
+                }
+            ],
+            "scm/title": [
+                {
+                    "command": "ib-utilities.openPR",
+                    "when": "scmProvider == git",
+                    "group": "navigation@-20"
+                },
+                {
+                    "command": "ib-utilities.diffWithBase",
+                    "when": "scmProvider == git",
+                    "group": "navigation@-19"
+                }
+            ],
+            "scm/repository": [
+                {
+                    "command": "ib-utilities.openPR",
+                    "when": "scmProvider == git",
+                    "group": "inline@-20"
+                },
+                {
+                    "command": "ib-utilities.diffWithBase",
+                    "when": "scmProvider == git",
+                    "group": "inline@-19"
                 }
             ],
             "scm/resourceState/context": [
@@ -457,21 +468,6 @@
                     "group": "inline"
                 },
                 {
-                    "command": "ib-utilities.setBaseBranch",
-                    "when": "view == ib-utilities.gitHelpers && viewItem == action-diffWithBase",
-                    "group": "inline"
-                },
-                {
-                    "command": "ib-utilities.markPrReady",
-                    "when": "view == ib-utilities.gitHelpers && viewItem == action-openPr-draft",
-                    "group": "inline@1"
-                },
-                {
-                    "command": "ib-utilities.copyPrUrl",
-                    "when": "view == ib-utilities.gitHelpers && (viewItem == action-openPr || viewItem == action-openPr-draft)",
-                    "group": "inline@4"
-                },
-                {
                     "command": "ib-utilities.killLocalPort",
                     "when": "view == ib-utilities.localPorts && viewItem == port",
                     "group": "inline"
@@ -489,23 +485,13 @@
                     "group": "navigation"
                 },
                 {
-                    "command": "ib-utilities.openRepo",
-                    "when": "view == ib-utilities.gitHelpers",
-                    "group": "navigation@1"
-                },
-                {
-                    "command": "ib-utilities.refreshGitHelpers",
-                    "when": "view == ib-utilities.gitHelpers && !ib-utilities.gitHelpers.refreshing",
-                    "group": "navigation@2"
-                },
-                {
-                    "command": "ib-utilities.gitHelpersRefreshing",
-                    "when": "view == ib-utilities.gitHelpers && ib-utilities.gitHelpers.refreshing",
-                    "group": "navigation@2"
-                },
-                {
                     "command": "ib-utilities.refreshLocalPorts",
                     "when": "view == ib-utilities.localPorts",
+                    "group": "navigation"
+                },
+                {
+                    "command": "ib-utilities.refreshTerminalAgents",
+                    "when": "view == ib-utilities.terminalAgents",
                     "group": "navigation"
                 }
             ]
@@ -513,8 +499,8 @@
     },
     "activationEvents": [
         "onStartupFinished",
-        "onView:ib-utilities.gitHelpers",
-        "onView:ib-utilities.localPorts"
+        "onView:ib-utilities.localPorts",
+        "onView:ib-utilities.terminalAgents"
     ],
     "icon": "logo.png",
     "engines": {

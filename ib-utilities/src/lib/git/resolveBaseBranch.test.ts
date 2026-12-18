@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { Branch, Repository } from "./gitApi";
 import { RefType } from "./gitApi";
 
@@ -6,13 +6,25 @@ vi.mock("./baseBranchOverride", () => ({
     getBaseBranchOverride: vi.fn().mockReturnValue(undefined),
 }));
 
+vi.mock("./githubUrl", () => ({
+    getPrInfo: vi.fn(),
+}));
+
+vi.mock("../asyncSpawn/asyncSpawn", () => ({
+    asyncSpawn: vi.fn().mockResolvedValue({ stdout: "", stderr: "", status: 1 }),
+}));
+
 import { getBaseBranchOverride } from "./baseBranchOverride";
+import { getPrInfo } from "./githubUrl";
 import {
     formatBranchName,
     isMainlineBranch,
     isSameBranch,
     resolveBaseBranch,
+    resolveDiffBaseBranch,
 } from "./resolveBaseBranch";
+
+const mockGetPrInfo = vi.mocked(getPrInfo);
 
 function mockRepository(overrides: {
     head?: Branch;
@@ -98,6 +110,101 @@ describe("resolveBaseBranch", () => {
 
         const base = await resolveBaseBranch(repo);
         expect(base).toEqual({ name: "develop", ref: "def" });
+    });
+});
+
+describe("resolveDiffBaseBranch", () => {
+    beforeEach(() => {
+        mockGetPrInfo.mockReset();
+        mockGetPrInfo.mockResolvedValue(undefined);
+    });
+
+    it("uses the pull request base when an open PR exists", async () => {
+        mockGetPrInfo.mockResolvedValue({
+            number: 7,
+            title: "Feature",
+            headRefOid: "abc",
+            baseRefName: "develop",
+            url: "https://github.com/o/r/pull/7",
+            isDraft: false,
+            additions: 0,
+            deletions: 0,
+            changedFiles: 0,
+        });
+        const repo = mockRepository({
+            head: { type: RefType.Head, name: "feature/x", commit: "abc" },
+            getBranch: vi.fn().mockImplementation(async (name: string) => {
+                if (name === "develop") {
+                    return { type: RefType.Head, name: "develop", commit: "dev" };
+                }
+                throw new Error("missing");
+            }),
+        });
+
+        const base = await resolveDiffBaseBranch(repo);
+        expect(mockGetPrInfo).toHaveBeenCalledWith("/repo", "feature/x");
+        expect(base).toEqual({ name: "develop", ref: "dev" });
+    });
+
+    it("falls back to origin when the pull request base has no local branch", async () => {
+        mockGetPrInfo.mockResolvedValue({
+            number: 7,
+            title: "Feature",
+            headRefOid: "abc",
+            baseRefName: "develop",
+            url: "https://github.com/o/r/pull/7",
+            isDraft: false,
+            additions: 0,
+            deletions: 0,
+            changedFiles: 0,
+        });
+        const repo = mockRepository({
+            head: { type: RefType.Head, name: "feature/x", commit: "abc" },
+            getBranch: vi.fn().mockImplementation(async (name: string) => {
+                if (name === "origin/develop") {
+                    return {
+                        type: RefType.RemoteHead,
+                        name: "develop",
+                        remote: "origin",
+                        commit: "dev",
+                    };
+                }
+                throw new Error("missing");
+            }),
+        });
+
+        await expect(resolveDiffBaseBranch(repo)).resolves.toEqual({
+            name: "origin/develop",
+            ref: "dev",
+        });
+    });
+
+    it("falls back to main when there is no pull request", async () => {
+        const repo = mockRepository({
+            head: { type: RefType.Head, name: "feature/x", commit: "abc" },
+            getBranch: vi.fn().mockImplementation(async (name: string) => {
+                if (name === "main") {
+                    return { type: RefType.Head, name: "main", commit: "def" };
+                }
+                throw new Error("missing");
+            }),
+        });
+
+        await expect(resolveDiffBaseBranch(repo)).resolves.toEqual({ name: "main", ref: "def" });
+    });
+
+    it("falls back to master when main is missing", async () => {
+        const repo = mockRepository({
+            head: { type: RefType.Head, name: "feature/x", commit: "abc" },
+            getBranch: vi.fn().mockImplementation(async (name: string) => {
+                if (name === "master") {
+                    return { type: RefType.Head, name: "master", commit: "def" };
+                }
+                throw new Error("missing");
+            }),
+        });
+
+        await expect(resolveDiffBaseBranch(repo)).resolves.toEqual({ name: "master", ref: "def" });
     });
 });
 

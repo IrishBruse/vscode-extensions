@@ -62,6 +62,7 @@ import {
     readFrontMatter,
     skillDirectoryName,
     skillFrontMatterIssues,
+    yamlFrontMatterWrapIndentColumns,
     type FrontMatterSpan,
 } from "./skill";
 import type { CursorContext, Scope, TextRange } from "./document/types";
@@ -84,6 +85,10 @@ import {
 
 export const paintedWindowScrollPad = 40;
 export const paintedWindowPaintDelayMs = 100;
+
+function frontMatterFenceLine(model: monaco.editor.ITextModel, lineNumber: number): boolean {
+    return model.getLineContent(lineNumber).trim() === "---";
+}
 
 function tableOverlayLines(
     model: monaco.editor.ITextModel,
@@ -1471,6 +1476,7 @@ export class InlinePresentation {
         const length = model.getValueLength();
         const start = model.getPositionAt(0);
         const end = model.getPositionAt(clampOffset(Math.max(0, span.end - 1), length));
+        const tabSize = model.getOptions().tabSize;
         for (let line = start.lineNumber; line <= end.lineNumber; line += 1) {
             decorations.push({
                 range: new monaco.Range(line, 1, line, 1),
@@ -1479,6 +1485,21 @@ export class InlinePresentation {
                     className: "inline-md-code-line inline-md-front-matter-line",
                 },
             });
+            const content = model.getLineContent(line);
+            const indentColumns = yamlFrontMatterWrapIndentColumns(content, tabSize);
+            if (indentColumns > 0 && content.length > 0) {
+                decorations.push({
+                    range: new monaco.Range(line, 1, line, 2),
+                    options: {
+                        before: {
+                            content: " ".repeat(indentColumns),
+                            inlineClassName: "inline-md-hidden",
+                            inlineClassNameAffectsLetterSpacing: true,
+                            cursorStops: monaco.editor.InjectedTextCursorStops.None,
+                        },
+                    },
+                });
+            }
         }
         this.syncYamlLabel(start.lineNumber);
         if (!this.skillFrontMatter) {
@@ -1495,6 +1516,9 @@ export class InlinePresentation {
             const to = span.yamlStart + issue.end;
             const issueStart = model.getPositionAt(clampOffset(from, length));
             const issueEnd = model.getPositionAt(clampOffset(Math.max(from, to), length));
+            if (frontMatterFenceLine(model, issueStart.lineNumber)) {
+                continue;
+            }
             decorations.push({
                 range: new monaco.Range(
                     issueStart.lineNumber,

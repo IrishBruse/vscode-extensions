@@ -1,6 +1,7 @@
 import type { Branch, Repository } from "./gitApi";
 import { asyncSpawn } from "../asyncSpawn/asyncSpawn";
 import { getBaseBranchOverride } from "./baseBranchOverride";
+import { getPrInfo } from "./githubUrl";
 
 export type ResolvedBaseBranch = {
     name: string;
@@ -89,6 +90,52 @@ export async function resolveAutoBaseBranch(
             }
         } catch {
             continue;
+        }
+    }
+
+    return undefined;
+}
+
+async function resolveNamedBaseBranch(
+    repository: Repository,
+    name: string,
+): Promise<ResolvedBaseBranch | undefined> {
+    const candidates = name.includes("/") ? [name] : [name, `origin/${name}`];
+    for (const candidate of candidates) {
+        try {
+            const branch = await repository.getBranch(candidate);
+            return {
+                name: candidate,
+                ref: branch.commit ?? candidate,
+            };
+        } catch {
+            continue;
+        }
+    }
+
+    return resolveRefTarget(repository, repository.rootUri.fsPath, name);
+}
+
+export async function resolveDiffBaseBranch(
+    repository: Repository,
+): Promise<ResolvedBaseBranch | undefined> {
+    const head = repository.state.HEAD;
+    if (!head?.name) {
+        return undefined;
+    }
+
+    const pr = await getPrInfo(repository.rootUri.fsPath, head.name);
+    if (pr?.baseRefName) {
+        const fromPr = await resolveNamedBaseBranch(repository, pr.baseRefName);
+        if (fromPr) {
+            return fromPr;
+        }
+    }
+
+    for (const candidate of ["main", "master"] as const) {
+        const resolved = await resolveNamedBaseBranch(repository, candidate);
+        if (resolved) {
+            return resolved;
         }
     }
 

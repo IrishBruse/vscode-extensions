@@ -3,7 +3,8 @@ import { runGh } from "./ghCli";
 
 export { runGh };
 
-const PR_JSON_FIELDS = "number,title,headRefOid,url,state,isDraft,additions,deletions,changedFiles";
+const PR_JSON_FIELDS =
+    "number,title,headRefOid,baseRefName,url,state,isDraft,additions,deletions,changedFiles";
 
 function parsePrInfo(stdout: string): GhPrInfo | undefined {
     try {
@@ -21,6 +22,7 @@ function parsePrInfo(stdout: string): GhPrInfo | undefined {
             number: pr.number,
             title: pr.title,
             headRefOid: pr.headRefOid,
+            baseRefName: pr.baseRefName ?? "",
             url: pr.url,
             isDraft: pr.isDraft ?? false,
             additions: pr.additions ?? 0,
@@ -174,6 +176,7 @@ export type GhPrInfo = {
     number: number;
     title: string;
     headRefOid: string;
+    baseRefName: string;
     url: string;
     isDraft: boolean;
     additions: number;

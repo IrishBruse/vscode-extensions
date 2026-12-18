@@ -54,6 +54,7 @@ describe("markPullRequestReady", () => {
             number: 12,
             title: "Feature",
             headRefOid: "abc",
+            baseRefName: "",
             url: "https://github.com/o/r/pull/12",
             isDraft: false,
             additions: 0,

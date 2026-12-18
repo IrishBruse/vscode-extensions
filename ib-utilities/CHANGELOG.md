@@ -5,6 +5,36 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+- **Fix**: **Open on GitHub** shows as a repository header icon beside **Diff**, not only in the overflow menu.
+
+## 0.33.5
+
+- **Add**: **Open on GitHub** and **Diff** buttons on each Source Control repository header, with Diff using the pull request base and then `main` or `master`.
+- **Remove**: The **Git Helpers** tree view in Source Control; git actions remain on repository headers and in the Command Palette.
+
+## 0.33.4
+
+- **Fix**: **Agents** Grok subtitles follow Herdr title rules (strip one leading spinner glyph, keep `Thinking - chat summary`, and backfill chat titles from Grok session metadata when the OSC title only says `Thinking`).
+
+## 0.33.3
+
+- **Fix**: **Agents** subtitles no longer repeat the workspace folder when Grok puts it in the middle of `session - workspace - grok` titles.
+
+## 0.33.2
+
+- **Change**: **Agents** reads Grok OSC titles like Herdr (blocked vs working vs idle, activity/approval subtitles, no braille spinner in labels) and refreshes faster when tab titles change.
+
+## 0.33.1
+
+- **Fix**: **Agents** subtitles no longer repeat the workspace name (e.g. `vscode-extensions - grok` shows as `grok`).
+
+## 0.33.0
+
+- **Change**: **Agents** tracks integrated-terminal coding agents inside VS Code (process + title heuristics from Herdr manifests). No Herdr server or CLI required.
+
+## 0.32.0
+
+- **Add**: **Agents** activity-bar panel lists terminal agents by `blocked` / `working` / `idle` status and focuses the terminal on click.
 - **Fix**: Git Helpers no longer throws when the Git extension opens a repository.
 - **Change**: The Localhost panel lists every listening port and shows the process, the address, and the page title.
 

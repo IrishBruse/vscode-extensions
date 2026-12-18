@@ -6,6 +6,45 @@ export interface YamlPaint {
 
 const KEYWORDS = new Set(["true", "false", "yes", "no", "on", "off", "null"]);
 
+const YAML_KEY_LINE = /^(\s*)([^:#\s][^:#]*?)(\s*)(:)(\s*)(.*)$/;
+
+function lineDisplayColumns(line: string, index: number, tabSize: number): number {
+    const size = tabSize > 0 ? tabSize : 1;
+    let columns = 0;
+    for (let at = 0; at < index && at < line.length; at += 1) {
+        columns += line[at] === "\t" ? size - (columns % size) : 1;
+    }
+    return columns;
+}
+
+/** Display columns before the first character of an inline YAML value (for wrapped-line indent). */
+export function yamlFrontMatterWrapIndentColumns(line: string, tabSize: number): number {
+    const trimmed = line.trimStart();
+    if (trimmed === "" || trimmed === "---" || trimmed === "...") {
+        return 0;
+    }
+    if (trimmed.startsWith("#")) {
+        return 0;
+    }
+    const match = YAML_KEY_LINE.exec(line);
+    if (!match) {
+        return 0;
+    }
+    const value = match[6] ?? "";
+    if (value.trim().length === 0) {
+        return 0;
+    }
+    if (/^[>|][+-]?$/.test(value.trim())) {
+        return 0;
+    }
+    const indent = match[1] ?? "";
+    const key = match[2] ?? "";
+    const colonSpaces = match[3] ?? "";
+    const afterColon = match[5] ?? "";
+    const valueStart = indent.length + key.length + colonSpaces.length + 1 + afterColon.length;
+    return lineDisplayColumns(line, valueStart, tabSize);
+}
+
 function paint(paints: YamlPaint[], start: number, end: number, className: string): void {
     if (end > start) {
         paints.push({ start, end, className });
@@ -65,7 +104,7 @@ export function paintYamlFrontMatter(text: string, from: number, to: number): Ya
             const hash = line.indexOf("#");
             paint(paints, index + hash, contentEnd, "inline-md-yaml-comment");
         } else {
-            const match = /^(\s*)([^:#\s][^:#]*?)(\s*)(:)(\s*)(.*)$/.exec(line);
+            const match = YAML_KEY_LINE.exec(line);
             if (match) {
                 const indent = match[1] ?? "";
                 const key = match[2] ?? "";

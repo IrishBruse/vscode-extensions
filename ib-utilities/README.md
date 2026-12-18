@@ -10,7 +10,7 @@ The [GitHub CLI](https://cli.github.com/) (`gh`) must be on your `PATH` for pull
 ## Quick start
 
 1. Install the extension.
-2. Open a git repository for **Git Helpers** in the Source Control sidebar.
+2. Open a git repository to use **Open on GitHub** and **Diff** on each Source Control repository header.
 3. Open the **Snippet Manager** activity bar to manage snippets.
 4. Open the **Localhost** view to see listening ports.
 
@@ -23,20 +23,16 @@ Use the **Snippet Manager** activity bar to create, edit, and delete snippets in
 - Map snippet file labels to [language IDs](https://code.visualstudio.com/docs/languages/overview) for highlighting.
 - Auto-generate snippets from several language sources with the settings below.
 
-### Git Helpers
+### Source Control git actions
 
-The **Git Helpers** panel in Source Control shows actions for the **active repository**.
-The panel caches data per repository, so switching repos restores the last known state.
+Each Git repository header in Source Control has two buttons:
 
-- **Pull request** — opens the GitHub PR for the current branch.
-  Draft PRs use a draft icon.
-  Inline actions copy the PR URL and mark a draft PR ready.
-- **Diff** — opens a multi-file diff against the base branch.
-  The row shows the base branch and change counts.
-  Use **Set Base Branch** to change the base.
-- **Create draft PR** — appears when there is no open PR and the branch is not the base branch.
+- **Open on GitHub** — opens the pull request for that repository branch.
+  If the branch has no pull request, the button opens the GitHub repository.
+- **Diff** — opens a multi-file diff against the pull request base.
+  If the branch has no pull request, Diff uses `main`, then `master`.
 
-The title bar opens the GitHub repository and refreshes the panel.
+Additional commands (create draft PR, copy PR URL, mark PR ready, set base branch, and open PR review) are available from the Command Palette.
 
 ### Localhost
 
@@ -104,15 +100,13 @@ Hold **Ctrl** or **Cmd** while clicking to open beside the active tab.
     "ib-utilities.generatedLanguageMappings": {
         "typescriptreact": "node,react"
     },
-    "ib-utilities.github.ghPath": "",
-    "ib-utilities.gitHelpers.debugMode": false
+    "ib-utilities.github.ghPath": ""
 }
 ```
 
 - `languageIdMappings` — map snippet file labels to VS Code language IDs.
 - `generatedLanguageMappings` — target language ID on the left; comma-separated source labels on the right.
 - `github.ghPath` — absolute path to `gh` when it is not on `PATH`.
-- `gitHelpers.debugMode` — show mock Git Helpers data for UI checks.
 
 ## Related extensions
 

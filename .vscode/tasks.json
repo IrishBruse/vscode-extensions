@@ -24,10 +24,8 @@
             "options": { "cwd": "${workspaceFolder}" },
             "isBackground": true,
             "problemMatcher": [],
-            "runOptions": { "runOn": "folderOpen" },
             "presentation": {
                 "reveal": "never",
-                "showIn": "tasks",
                 "panel": "dedicated",
                 "group": "watchers"
             }
@@ -39,7 +37,6 @@
             "options": { "cwd": "${workspaceFolder}" },
             "isBackground": true,
             "problemMatcher": [],
-            "runOptions": { "runOn": "folderOpen" },
             "presentation": {
                 "reveal": "never",
                 "panel": "dedicated",
@@ -53,7 +50,6 @@
             "options": { "cwd": "${workspaceFolder}" },
             "isBackground": true,
             "problemMatcher": [],
-            "runOptions": { "runOn": "folderOpen" },
             "presentation": {
                 "reveal": "never",
                 "panel": "dedicated",

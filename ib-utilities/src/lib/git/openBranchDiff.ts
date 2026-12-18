@@ -2,7 +2,7 @@ import { commands, Uri, window } from "vscode";
 import { setBranchDiffSession } from "./branchDiffFiles";
 import { getRepositoryByRoot } from "./getGitApi";
 import { toMultiFileDiffEditorUris } from "./gitUri";
-import { resolveBaseBranch, resolveMergeBaseSha } from "./resolveBaseBranch";
+import { resolveDiffBaseBranch, resolveMergeBaseSha } from "./resolveBaseBranch";
 
 export async function openBranchDiff(repoRoot: string): Promise<void> {
     const repository = getRepositoryByRoot(repoRoot);
@@ -17,7 +17,7 @@ export async function openBranchDiff(repoRoot: string): Promise<void> {
         return;
     }
 
-    const base = await resolveBaseBranch(repository);
+    const base = await resolveDiffBaseBranch(repository);
     if (!base) {
         void window.showWarningMessage("Could not determine a base branch.");
         return;
