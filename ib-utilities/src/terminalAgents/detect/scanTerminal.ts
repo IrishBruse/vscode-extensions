@@ -51,7 +51,7 @@ export async function scanTerminal(
     }
     const labelTitle = insight.cleanTitle || title;
     const status = resolveStatus(insight.status);
-    const primaryLabel = projectPrimaryLabel(cwd, labelTitle, agent);
+    const primaryLabel = projectPrimaryLabel(cwd, labelTitle, agent, insight);
     const secondaryLabel = projectSecondaryLabel(labelTitle, cwd, primaryLabel, agent, insight);
 
     return {

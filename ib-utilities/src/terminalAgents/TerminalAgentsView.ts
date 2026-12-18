@@ -14,6 +14,7 @@ import { registerCommandIB } from "../lib/vscode/vscode";
 import { formatIdleDuration } from "./formatDuration";
 import { agentStatusSortIndex } from "./statusOrder";
 import { TerminalAgentRegistry } from "./terminalAgentRegistry";
+import { spawnGrokEditorTerminal } from "./spawnGrokEditorTerminal";
 import type { AgentStatus, TrackedAgent } from "./types";
 
 const POLL_MS = 450;
@@ -95,6 +96,9 @@ function buildTooltip(agent: TrackedAgent): string {
     if (agent.agentKind) {
         lines.push(`Agent: ${agent.agentKind}`);
     }
+    if (agent.cwd) {
+        lines.push(`Folder: ${agent.cwd}`);
+    }
     if (agent.idleForMs !== undefined) {
         lines.push(`In this state: ${formatIdleDuration(agent.idleForMs)}`);
     }
@@ -143,6 +147,11 @@ export class TerminalAgentsViewProvider implements TreeDataProvider<TreeItem> {
         }
 
         registerCommandIB(Commands.RefreshTerminalAgents, () => provider.refresh(), context);
+        registerCommandIB(
+            Commands.SpawnGrokTerminal,
+            () => spawnGrokEditorTerminal(context),
+            context,
+        );
         registerCommandIB(
             Commands.FocusTerminalAgent,
             (agentId?: string) => registry.focusById(agentId),

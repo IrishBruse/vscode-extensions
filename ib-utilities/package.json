@@ -367,6 +367,12 @@
                 "command": "ib-utilities.focusTerminalAgent",
                 "title": "Focus Terminal Agent",
                 "shortTitle": "Focus"
+            },
+            {
+                "command": "ib-utilities.spawnGrokTerminal",
+                "title": "New Grok Terminal",
+                "shortTitle": "New Grok",
+                "icon": "$(add)"
             }
         ],
         "menus": {
@@ -488,6 +494,11 @@
                     "command": "ib-utilities.refreshLocalPorts",
                     "when": "view == ib-utilities.localPorts",
                     "group": "navigation"
+                },
+                {
+                    "command": "ib-utilities.spawnGrokTerminal",
+                    "when": "view == ib-utilities.terminalAgents",
+                    "group": "navigation@-1"
                 },
                 {
                     "command": "ib-utilities.refreshTerminalAgents",

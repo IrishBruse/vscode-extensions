@@ -59,6 +59,8 @@ export const Commands = {
 
     FocusTerminalAgent: `ib-utilities.focusTerminalAgent`,
 
+    SpawnGrokTerminal: `ib-utilities.spawnGrokTerminal`,
+
     ViewSnippetContainer: `workbench.view.snippetContainer`,
 } as const;
 

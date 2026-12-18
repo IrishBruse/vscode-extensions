@@ -23,5 +23,6 @@ export type TrackedAgent = {
     agentKind?: string;
     focused: boolean;
     idleForMs?: number;
+    cwd?: string;
     terminal: Terminal;
 };

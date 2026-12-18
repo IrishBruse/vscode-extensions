@@ -68,6 +68,7 @@ export class TerminalAgentRegistry implements Disposable {
             agentKind: agent.agentKind,
             focused: agent.focused,
             idleForMs: idleFor.get(agent.id),
+            cwd: agent.cwd,
             terminal: agent.terminal,
         }));
         this.latest.clear();

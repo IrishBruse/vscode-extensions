@@ -24,7 +24,7 @@ export async function openBranchDiff(repoRoot: string): Promise<void> {
     }
 
     if (head.name === base.name || head.name === base.name.split("/").pop()) {
-        void window.showInformationMessage(`Already on ${base.name}.`);
+        void window.showInformationMessage("No changes to diff.");
         return;
     }
 

@@ -34,30 +34,20 @@ describe("agentTitleContext", () => {
 describe("projectSecondaryLabel", () => {
     const grok = knownAgentById("grok")!;
 
-    it("does not repeat vscode-extensions in the subtitle", () => {
-        const primary = projectPrimaryLabel(
-            "/home/e/git/vscode-extensions",
-            "vscode-extensions - grok",
-            grok,
-        );
-        expect(primary).toBe("vscode-extensions");
-        expect(
-            projectSecondaryLabel(
-                "vscode-extensions - grok",
-                "/home/e/git/vscode-extensions",
-                primary,
-                grok,
-            ),
-        ).toBe("grok");
+    it("does not show the workspace folder in tree labels", () => {
+        const cwd = "/home/e/git/vscode-extensions";
+        const title = "vscode-extensions - grok";
+        const primary = projectPrimaryLabel(cwd, title, grok);
+        expect(primary).toBe("grok");
+        expect(projectSecondaryLabel(title, cwd, primary, grok)).toBe("");
     });
 
     it("uses session context instead of repeating vscode-extensions while working", () => {
         const cwd = "/home/econn/git/vscode-extensions";
         const title = "⠋ Waiting on subagent… - vscode-extensions - grok";
         const insight = insightFromGrokTitle(title, "vscode-extensions");
-        const primary = projectPrimaryLabel(cwd, insight.cleanTitle, grok);
-        expect(projectSecondaryLabel(insight.cleanTitle, cwd, primary, grok, insight)).toBe(
-            "Waiting on subagent…",
-        );
+        const primary = projectPrimaryLabel(cwd, insight.cleanTitle, grok, insight);
+        expect(primary).toBe("Waiting on subagent…");
+        expect(projectSecondaryLabel(insight.cleanTitle, cwd, primary, grok, insight)).toBe("grok");
     });
 });

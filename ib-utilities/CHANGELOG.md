@@ -5,6 +5,8 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+- **Add**: A **+** button on the **Agents** view opens a new editor-area terminal and starts `grok` in the workspace folder.
+- **Fix**: **Agents** tree rows use chat or task context (or the agent name), not the workspace folder; folder path stays on the row tooltip.
 - **Fix**: **Open on GitHub** shows as a repository header icon beside **Diff**, not only in the overflow menu.
 
 ## 0.33.5

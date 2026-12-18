@@ -2,29 +2,45 @@ import { basename } from "path";
 import type { KnownAgent } from "./knownAgents";
 import type { AgentTitleInsight } from "./titleInsight";
 
+/** Workspace folder basename for stripping; not shown as a tree label. */
+export function workspaceFolderLabel(cwd: string | undefined): string {
+    if (!cwd) {
+        return "";
+    }
+    const base = basename(cwd);
+    if (base && base !== "." && base !== "/") {
+        return base;
+    }
+    return "";
+}
+
 /** Drop workspace / agent chrome from Grok-style `context - workspace - grok` titles. */
-export function agentTitleContext(title: string, primaryLabel: string, agent: KnownAgent): string {
+export function agentTitleContext(
+    title: string,
+    workspaceLabel: string,
+    agent: KnownAgent,
+): string {
     let context = title.trim();
     if (!context || /^grok$/i.test(context)) {
         return "";
     }
 
     context = context.replace(agentTitleSuffixPattern(agent), "").trim();
-    context = dropWorkspaceTitleSegments(context, primaryLabel);
+    context = dropWorkspaceTitleSegments(context, workspaceLabel);
 
-    if (primaryLabel && context.toLowerCase() === primaryLabel.toLowerCase()) {
+    if (workspaceLabel && context.toLowerCase() === workspaceLabel.toLowerCase()) {
         return "";
     }
 
     return context;
 }
 
-/** Remove segments that repeat the workspace folder already shown as the primary label. */
-export function dropWorkspaceTitleSegments(title: string, primaryLabel: string): string {
+/** Remove segments that repeat the workspace folder name. */
+export function dropWorkspaceTitleSegments(title: string, workspaceLabel: string): string {
     if (!title.trim()) {
         return "";
     }
-    const primaryLower = primaryLabel.trim().toLowerCase();
+    const wsLower = workspaceLabel.trim().toLowerCase();
     const parts = title
         .split(/\s+-\s+/)
         .map((part) => part.trim())
@@ -32,19 +48,19 @@ export function dropWorkspaceTitleSegments(title: string, primaryLabel: string):
     if (parts.length === 0) {
         return "";
     }
-    const kept = parts.filter((part) => part.toLowerCase() !== primaryLower);
+    const kept = wsLower ? parts.filter((part) => part.toLowerCase() !== wsLower) : parts;
     return kept.join(" - ").trim();
 }
 
-export function detailRepeatsWorkspace(detail: string, primaryLabel: string): boolean {
+export function detailRepeatsWorkspace(detail: string, workspaceLabel: string): boolean {
     const normalized = detail.trim().toLowerCase();
     if (!normalized) {
         return true;
     }
-    if (normalized === primaryLabel.trim().toLowerCase()) {
+    if (workspaceLabel && normalized === workspaceLabel.trim().toLowerCase()) {
         return true;
     }
-    return dropWorkspaceTitleSegments(detail, primaryLabel).length === 0;
+    return dropWorkspaceTitleSegments(detail, workspaceLabel).length === 0;
 }
 
 function agentTitleSuffixPattern(agent: KnownAgent): RegExp {
@@ -54,26 +70,42 @@ function agentTitleSuffixPattern(agent: KnownAgent): RegExp {
     return new RegExp(`\\s+-\\s+(?:${names.join("|")})$`, "i");
 }
 
+type LabelInsight = Pick<AgentTitleInsight, "status" | "statusDetail"> & {
+    chatTitleFromOsc?: string;
+};
+
 export function projectPrimaryLabel(
     cwd: string | undefined,
     title: string,
     agent: KnownAgent,
+    insight?: LabelInsight,
 ): string {
-    if (cwd) {
-        const base = basename(cwd);
-        if (base && base !== "." && base !== "/") {
-            return base;
-        }
+    const ws = workspaceFolderLabel(cwd);
+
+    const chat =
+        insight?.chatTitleFromOsc?.trim() ||
+        (insight?.status === "idle" &&
+        insight.statusDetail &&
+        !detailRepeatsWorkspace(insight.statusDetail, ws)
+            ? insight.statusDetail
+            : undefined);
+    if (chat) {
+        return chat;
     }
-    const session = title.split(/\s+-\s+/)[0]?.trim();
+
+    const context = agentTitleContext(title, ws, agent);
+    if (context && !looksLikeActivityLine(context)) {
+        return context;
+    }
+
     if (
-        session &&
-        session.length > 0 &&
-        !/^grok$/i.test(session) &&
-        !looksLikeActivityLine(session)
+        insight?.statusDetail &&
+        !detailRepeatsWorkspace(insight.statusDetail, ws) &&
+        (insight.status === "working" || insight.status === "blocked")
     ) {
-        return session;
+        return insight.statusDetail;
     }
+
     return agent.id;
 }
 
@@ -82,22 +114,28 @@ export function projectSecondaryLabel(
     cwd: string | undefined,
     primaryLabel: string,
     agent: KnownAgent,
-    insight?: Pick<AgentTitleInsight, "status" | "statusDetail">,
+    insight?: LabelInsight,
 ): string {
-    if (insight?.statusDetail && !detailRepeatsWorkspace(insight.statusDetail, primaryLabel)) {
+    const ws = workspaceFolderLabel(cwd);
+
+    if (
+        insight?.statusDetail &&
+        !detailRepeatsWorkspace(insight.statusDetail, ws) &&
+        insight.statusDetail !== primaryLabel &&
+        (insight.status === "working" || insight.status === "blocked")
+    ) {
         return insight.statusDetail;
     }
-    const context = agentTitleContext(title, primaryLabel, agent);
-    if (context) {
+
+    const context = agentTitleContext(title, ws, agent);
+    if (context && context !== primaryLabel) {
         return context;
     }
-    if (cwd) {
-        const base = basename(cwd);
-        if (base && base !== primaryLabel) {
-            return base;
-        }
+
+    if (primaryLabel !== agent.id) {
+        return agent.id;
     }
-    return agent.id;
+    return "";
 }
 
 /** Skip spinner-prefixed activity when cwd is missing and title is mid-turn. */
