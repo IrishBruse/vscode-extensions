@@ -207,9 +207,7 @@ window.addEventListener("message", (event: MessageEvent) => {
             diffReject: diff === undefined ? (describeDiffPaint(record.diff) ?? "rejected") : null,
             ...diffPaintSummary(diff),
         });
-        if (diff) {
-            editor.setDiff(diff);
-        }
+        editor.setDiff(diff);
     }
     if (record.type === "reveal" && typeof record.line === "number") {
         editor.revealLine(record.line);

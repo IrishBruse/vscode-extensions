@@ -293,6 +293,10 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
 
     setLines(lines: readonly number[]): void {
         this.lines = lines;
+        this.invalidateFit();
+    }
+
+    invalidateFit(): void {
         this.lastFitLines = "";
         this.lastFitWidth = -1;
     }
@@ -1191,6 +1195,13 @@ export class InlinePresentation {
         this.syncTasks(tasks);
         this.syncHits(hits);
         this.syncTables(tables);
+        if (tables.length > 0) {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    this.relayoutTables();
+                });
+            });
+        }
         this.syncZones(zones);
         this.scheduleSelectionHeights();
         if (entry.version !== this.scopeVersion) {
@@ -1418,6 +1429,13 @@ export class InlinePresentation {
         }
     }
 
+    relayoutTables(): void {
+        for (const widget of this.tableWidgets.values()) {
+            widget.invalidateFit();
+            this.editor.layoutContentWidget(widget);
+        }
+    }
+
     private syncTables(
         tables: readonly { key: string; domNode: HTMLElement; lines: readonly number[] }[],
     ): void {
@@ -1447,6 +1465,7 @@ export class InlinePresentation {
             );
             this.tableWidgets.set(table.key, widget);
             this.editor.addContentWidget(widget);
+            this.editor.layoutContentWidget(widget);
         }
     }
 

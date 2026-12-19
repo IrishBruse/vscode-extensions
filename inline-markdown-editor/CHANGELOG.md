@@ -5,6 +5,18 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+## 0.8.25
+
+- **Fix**: Opening a markdown file no longer shows a native webview scrollbar before Monaco finishes its first layout.
+
+## 0.8.24
+
+- **Fix**: Formatted tables reflow to the correct column widths on the first open instead of staying mis-sized until the next edit or resize.
+
+## 0.8.23
+
+- **Fix**: Opening a markdown file no longer flashes a full-width Monaco layout before the centered column settles.
+- **Fix**: Stale green diff highlights clear after the git diff tab closes or diff pairing stops.
 - **Fix**: Wrapped YAML front matter value lines indent with the start of the value after `key:`.
 
 ## 0.8.22

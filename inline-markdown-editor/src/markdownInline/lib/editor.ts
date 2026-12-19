@@ -660,6 +660,7 @@ export function mountInlineEditor(
                     column.style.height = `${viewHeight}px`;
                 }
                 editor.layout({ width, height: viewHeight });
+                presentation.relayoutTables();
             }
         } finally {
             fitting = false;
@@ -683,11 +684,29 @@ export function mountInlineEditor(
             revealFrame = 0;
             fitNow();
             const complete = (): void => {
-                if (bootComplete) {
-                    return;
-                }
-                finishBoot();
-                options.onReady?.();
+                const settleAndReveal = (): void => {
+                    if (bootComplete) {
+                        return;
+                    }
+                    if (parent.clientWidth === 0 || parent.clientHeight === 0) {
+                        requestAnimationFrame(settleAndReveal);
+                        return;
+                    }
+                    fitNow();
+                    requestAnimationFrame(() => {
+                        fitNow();
+                        requestAnimationFrame(() => {
+                            fitNow();
+                            presentation.relayoutTables();
+                            if (bootComplete) {
+                                return;
+                            }
+                            finishBoot();
+                            options.onReady?.();
+                        });
+                    });
+                };
+                settleAndReveal();
             };
             const gate = options.deferRevealUntil;
             if (gate === undefined) {
@@ -734,6 +753,7 @@ export function mountInlineEditor(
         fitNow,
     );
     resizeObserver.observe(parent);
+    resizeObserver.observe(column);
 
     beginTwoPhaseOpen({
         fitNow,

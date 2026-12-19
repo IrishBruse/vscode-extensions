@@ -12,7 +12,10 @@ import {
 import { MarkdownInlineProvider } from "./MarkdownInlineProvider";
 
 const mutableWindow = window as unknown as {
-    tabGroups: { all: { tabs: { input: unknown }[] }[] };
+    tabGroups: {
+        all: { tabs: { input: unknown }[] }[];
+        onDidChangeTabs: ReturnType<typeof vi.fn>;
+    };
 };
 const mutableWorkspace = workspace as unknown as {
     textDocuments: { uri: unknown; getText: () => string }[];
@@ -32,6 +35,14 @@ function bootFrom(html: string): {
         content: string;
         diff?: { kind: string; lines: number[] };
     };
+}
+
+function messageSecretFrom(html: string): string {
+    const match = /name="inline-md-message-secret" content="([^"]*)"/.exec(html);
+    if (!match?.[1]) {
+        throw new Error("Missing message secret");
+    }
+    return match[1];
 }
 
 function textDocument(uri: Uri, text: string): TextDocument {
@@ -183,5 +194,68 @@ describe("MarkdownInlineProvider git open", () => {
         expect(boot.readonly).toBe(false);
         expect(boot.diff).toBeUndefined();
         expectNoNavigationCommands();
+    });
+
+    it("clears diff paint when the diff tab closes after the webview is ready", async () => {
+        const modified = Uri.file("/proj/readme.md");
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const modifiedDocument = textDocument(modified, "work\n");
+        mutableWorkspace.textDocuments = [
+            { uri: modified, getText: () => "work\n" },
+            { uri: original, getText: () => "head\n" },
+        ];
+        mutableWindow.tabGroups.all = [{ tabs: [{ input: { original, modified } }] }];
+        let onTabsChanged: (() => void) | undefined;
+        mutableWindow.tabGroups.onDidChangeTabs = vi.fn((listener: () => void) => {
+            onTabsChanged = listener;
+            return { dispose: vi.fn() };
+        });
+        const opened = panel();
+        let readyHandler:
+            | ((message: {
+                  type: string;
+                  documentVersion?: number;
+                  messageSecret?: string;
+              }) => void)
+            | undefined;
+        vi.mocked(opened.view.webview.onDidReceiveMessage).mockImplementation(
+            (
+                listener: (message: {
+                    type: string;
+                    documentVersion?: number;
+                    messageSecret?: string;
+                }) => void,
+            ) => {
+                readyHandler = listener;
+                return { dispose: vi.fn() };
+            },
+        );
+
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(modifiedDocument, opened.view, {
+            isCancellationRequested: false,
+            onCancellationRequested: vi.fn(),
+        });
+
+        const html = opened.html[0] ?? "";
+        expect(bootFrom(html).diff?.lines).toEqual([0]);
+        readyHandler?.({
+            type: "ready",
+            documentVersion: 1,
+            messageSecret: messageSecretFrom(html),
+        });
+        vi.mocked(opened.view.webview.postMessage).mockClear();
+        mutableWindow.tabGroups.all = [];
+        onTabsChanged?.();
+
+        expect(opened.view.webview.postMessage).toHaveBeenCalledWith(
+            expect.objectContaining({ type: "diff" }),
+        );
+        const clearMessage = vi.mocked(opened.view.webview.postMessage).mock.calls.at(-1)?.[0] as
+            | { type: string; diff?: unknown }
+            | undefined;
+        expect(clearMessage?.type).toBe("diff");
+        expect(clearMessage?.diff).toBeUndefined();
     });
 });

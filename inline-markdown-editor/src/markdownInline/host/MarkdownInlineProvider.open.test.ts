@@ -101,6 +101,9 @@ describe("MarkdownInlineProvider open", () => {
         expect(html).toContain('name="inline-md-style"');
         expect(html).not.toMatch(/<link\s+rel="stylesheet"/);
         expect(html).toContain(".inline-md-root.inline-md-booting");
+        expect(html).toContain("overflow: hidden");
+        expect(html).toContain(".inline-md-column");
+        expect(html).toMatch(/\.inline-md-column\s*\{[^}]*width:\s*75%/);
     });
 
     it("puts only the fast-open prefix of a long file in the first html", async () => {

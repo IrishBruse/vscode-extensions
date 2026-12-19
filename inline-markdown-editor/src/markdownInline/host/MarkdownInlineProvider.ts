@@ -153,6 +153,7 @@ function getEditorHtml(
             height: 100%;
             margin: 0;
             padding: 0;
+            overflow: hidden;
             background: var(--vscode-editor-background, #1e1e1e);
             color: var(--vscode-editor-foreground, #d4d4d4);
             font-family: var(
@@ -168,6 +169,48 @@ function getEditorHtml(
         .inline-md-root.inline-md-booting {
             opacity: 0;
             pointer-events: none;
+        }
+        /* Keep in sync with lib/styles/layout/document.css (column width before editor.css loads). */
+        .inline-md-root {
+            container-type: inline-size;
+            container-name: inline-md-editor;
+            position: relative;
+            overflow: hidden;
+            box-sizing: border-box;
+            width: 100%;
+            height: 100%;
+        }
+        .inline-md-column {
+            position: relative;
+            box-sizing: border-box;
+            width: 75%;
+            max-width: 100%;
+            height: 100%;
+            margin-inline: auto;
+            overflow: hidden;
+        }
+        @container inline-md-editor (max-width: 720px) {
+            .inline-md-column {
+                width: 100%;
+            }
+        }
+        /* Keep cell metrics in sync with markdown/table/table.css before editor.css loads. */
+        .inline-md-table th,
+        .inline-md-table td {
+            box-sizing: border-box;
+            padding: 0 0.5em;
+            border: none;
+            border-left: 2px solid var(--vscode-editorWidget-border, #3c3c3c);
+            white-space: nowrap;
+        }
+        .inline-md-table th:last-child,
+        .inline-md-table td:last-child {
+            border-right: 2px solid var(--vscode-editorWidget-border, #3c3c3c);
+        }
+        .inline-md-table table {
+            border-collapse: separate;
+            border-spacing: 0;
+            table-layout: auto;
         }
     </style>
     <title>Inline Markdown (ib-utilities)</title>
@@ -446,6 +489,26 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
             });
         };
 
+        const publishDiffPaint = (via: string): void => {
+            const paint = options.diff?.();
+            if (htmlContentIsPrefix) {
+                htmlContentIsPrefix = false;
+                const payload = {
+                    type: "update" as const,
+                    content: document.getText(),
+                    ...(paint ? { diff: paint } : {}),
+                };
+                logPostDiff(`${via}-update`, payload);
+                void editorWebview.postMessage(payload);
+                return;
+            }
+            const payload = paint
+                ? { type: "diff" as const, diff: paint }
+                : { type: "diff" as const };
+            logPostDiff(via, payload);
+            void editorWebview.postMessage(payload);
+        };
+
         const renderHtml = () => {
             webviewReady = false;
             const bootPaint = options.diff?.();
@@ -511,24 +574,7 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                 if (!webviewReady || !options.diff) {
                     return;
                 }
-                const paint = options.diff();
-                if (!paint) {
-                    return;
-                }
-                if (htmlContentIsPrefix) {
-                    htmlContentIsPrefix = false;
-                    const payload = {
-                        type: "update" as const,
-                        content: document.getText(),
-                        diff: paint,
-                    };
-                    logPostDiff("inline-peer-opened-update", payload);
-                    void editorWebview.postMessage(payload);
-                    return;
-                }
-                const payload = { type: "diff" as const, diff: paint };
-                logPostDiff("inline-peer-opened", payload);
-                void editorWebview.postMessage(payload);
+                publishDiffPaint("inline-peer-opened");
             }),
             workspace.onDidChangeConfiguration((event) => {
                 if (!event.affectsConfiguration("markdownInlineEditor.listItemGap")) {
@@ -661,10 +707,8 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                 }
                 const paint = options.diff?.();
                 if (own && isUpdatingFromWebview) {
-                    if (paint) {
-                        const payload = { type: "diff" as const, diff: paint };
-                        logPostDiff("change-from-webview", payload);
-                        void editorWebview.postMessage(payload);
+                    if (options.diff) {
+                        publishDiffPaint("change-from-webview");
                     }
                     return;
                 }
@@ -678,34 +722,15 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                     void editorWebview.postMessage(payload);
                     return;
                 }
-                if (paint) {
-                    const payload = { type: "diff" as const, diff: paint };
-                    logPostDiff("peer-change", payload);
-                    void editorWebview.postMessage(payload);
+                if (options.diff) {
+                    publishDiffPaint("peer-change");
                 }
             }),
             window.tabGroups.onDidChangeTabs(() => {
                 if (!webviewReady || !options.diff) {
                     return;
                 }
-                const paint = options.diff();
-                if (!paint) {
-                    return;
-                }
-                if (htmlContentIsPrefix) {
-                    htmlContentIsPrefix = false;
-                    const payload = {
-                        type: "update" as const,
-                        content: document.getText(),
-                        diff: paint,
-                    };
-                    logPostDiff("tabs-changed-update", payload);
-                    void editorWebview.postMessage(payload);
-                    return;
-                }
-                const payload = { type: "diff" as const, diff: paint };
-                logPostDiff("tabs-changed", payload);
-                void editorWebview.postMessage(payload);
+                publishDiffPaint("tabs-changed");
             }),
             workspace.onDidOpenTextDocument((opened) => {
                 const peerUri = options.alsoWatch ?? markdownDiffPeer(document.uri)?.other;
@@ -717,12 +742,7 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                 ) {
                     return;
                 }
-                const paint = options.diff();
-                if (paint) {
-                    const payload = { type: "diff" as const, diff: paint };
-                    logPostDiff("peer-opened", payload);
-                    void editorWebview.postMessage(payload);
-                }
+                publishDiffPaint("peer-opened");
             }),
             webviewPanel.onDidDispose(() => {
                 for (const disposable of disposables) {
