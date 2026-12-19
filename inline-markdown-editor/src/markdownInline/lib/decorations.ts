@@ -5,7 +5,7 @@ import {
     blockquoteLineDepth,
     blockquoteWrapIndentColumns,
 } from "./preview/blockquote";
-import { fitColumnWidths } from "./markdown/table/columns";
+import { fitColumnWidths, tableCellMeasureText } from "./markdown/table/columns";
 import {
     alertClass,
     cursorCoversAlert,
@@ -337,16 +337,18 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
         if (linesKey === this.lastFitLines && available === this.lastFitWidth) {
             return;
         }
+        if (!this.fitColumns(available)) {
+            return;
+        }
+        this.fitRows(lineHeight);
         this.lastFitLines = linesKey;
         this.lastFitWidth = available;
-        this.fitColumns(available);
-        this.fitRows(lineHeight);
     }
 
-    private fitColumns(available: number): void {
+    private fitColumns(available: number): boolean {
         const table = this.node.querySelector("table");
         if (!(table instanceof HTMLTableElement) || available <= 0) {
-            return;
+            return false;
         }
         const frameWidth = this.node.style.width;
         const frameMax = this.node.style.maxWidth;
@@ -359,13 +361,14 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
         if (count === 0) {
             this.node.style.width = frameWidth;
             this.node.style.maxWidth = frameMax;
-            return;
+            return false;
         }
         const probe = document.createElement("span");
         probe.style.whiteSpace = "nowrap";
         probe.style.position = "absolute";
         probe.style.visibility = "hidden";
-        this.node.append(probe);
+        probe.style.font = getComputedStyle(table).font;
+        document.body.append(probe);
         const textWidth = (text: string): number => {
             probe.textContent = text;
             return Math.ceil(probe.offsetWidth);
@@ -391,7 +394,7 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
                 if (!cell) {
                     continue;
                 }
-                const text = cell.innerText.replaceAll("\u00a0", " ").trim();
+                const text = tableCellMeasureText(cell);
                 const extra = pad(cell);
                 const full = text.length > 0 ? textWidth(text) + extra : extra;
                 const word = text
@@ -408,7 +411,7 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
         if (maxWidths.every((width) => width <= 1)) {
             this.node.style.width = frameWidth;
             this.node.style.maxWidth = frameMax;
-            return;
+            return false;
         }
         this.node.style.width = frameWidth;
         this.node.style.maxWidth = frameMax;
@@ -429,6 +432,7 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
                 cell.style.whiteSpace = size + 2 < max ? "normal" : "nowrap";
             }
         }
+        return true;
     }
 
     private fitRows(lineHeight: number): void {
@@ -1166,7 +1170,13 @@ export class InlinePresentation {
         const tabSize = model.getOptions().tabSize;
         const lineModel = monacoLineModel(model);
         const variableLines = model.getLineCount() <= fullPaintLineLimit;
-        const listStarts = listItemStartLines(lineModel, visibleScopes, tabSize, lineSpan);
+        const listStarts = listItemStartLines(
+            lineModel,
+            visibleScopes,
+            tabSize,
+            lineSpan,
+            this.frontMatter?.end,
+        );
         const gapLines =
             this.listItemGap && variableLines
                 ? listItemGapAfterLines(lineModel, listStarts, tabSize)

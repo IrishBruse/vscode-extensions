@@ -8,7 +8,7 @@ const playgroundDir = dirname(fileURLToPath(import.meta.url));
 const markdownInlineDir = join(playgroundDir, "..");
 const extensionRoot = join(markdownInlineDir, "..", "..");
 const shotDir = join(extensionRoot, ".tmp", "markdown-inline");
-const pageUrl = "http://127.0.0.1:5175/?fixture=playground.md";
+const pageUrl = "http://127.0.0.1:5175/?fixture=playground.md&chrome=0";
 
 const SNAPSHOT_SCRIPT = `JSON.stringify({
     images: [...document.querySelectorAll("img.inline-md-image")].map((img) => img.currentSrc || img.src || img.getAttribute("src") || ""),

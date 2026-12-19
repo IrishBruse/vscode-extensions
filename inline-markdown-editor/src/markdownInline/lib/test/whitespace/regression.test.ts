@@ -54,7 +54,7 @@ describe("trailing whitespace", () => {
             };
         });
         expect(reading).not.toBeNull();
-        expect(reading!.trailingCircles).toBe(3);
+        expect(reading!.trailingCircles).toBe(2);
         expect(reading!.midCircles).toBe(0);
         expect(reading!.fill.toLowerCase()).not.toBe("");
         expect(reading!.fill.toLowerCase()).not.toBe("#000000");

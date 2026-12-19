@@ -1,6 +1,6 @@
 import * as monaco from "monaco-editor/editor/editor.api";
 import type { Scope, TextRange } from "../../document/types";
-import { fitColumnWidths } from "./columns";
+import { fitColumnWidths, tableCellMeasureText } from "./columns";
 
 export const tableSourceClass = "inline-md-table-source";
 
@@ -349,7 +349,8 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
         probe.style.whiteSpace = "nowrap";
         probe.style.position = "absolute";
         probe.style.visibility = "hidden";
-        this.node.append(probe);
+        probe.style.font = getComputedStyle(table).font;
+        document.body.append(probe);
         const textWidth = (text: string): number => {
             probe.textContent = text;
             return Math.ceil(probe.offsetWidth);
@@ -375,7 +376,7 @@ class TableOverlayWidget implements monaco.editor.IContentWidget {
                 if (!cell) {
                     continue;
                 }
-                const text = cell.innerText.replaceAll("\u00a0", " ").trim();
+                const text = tableCellMeasureText(cell);
                 const extra = pad(cell);
                 const full = text.length > 0 ? textWidth(text) + extra : extra;
                 const word = text

@@ -128,6 +128,31 @@ describe("revealMarker", () => {
         ).toEqual({ surface: "preview", zone: false, occupy: true });
     });
 
+    it("shows list markers inside front matter as source", () => {
+        const marker: Scope = {
+            kind: "listMarker",
+            start: 12,
+            end: 14,
+            contentStart: 14,
+            contentEnd: 14,
+            markers: [{ start: 12, end: 14 }],
+        };
+        const away = cursor(40, 30, 50);
+        const line = markerLine(0, 1);
+        expect(markerVisibility(marker, marker.markers[0]!, away, line)).toBe("hidden");
+        expect(
+            revealMarker({
+                scope: marker,
+                marker: marker.markers[0]!,
+                cursor: away,
+                markerLine: line,
+                findHit: false,
+                frontMatterEnd: 30,
+                singleLine: false,
+            }),
+        ).toBe("raw");
+    });
+
     it("occupies a hidden thematic break inside front matter and zones one outside it", () => {
         const rule: Scope = {
             kind: "thematicBreak",

@@ -143,4 +143,24 @@ describe("normal markdown front matter", () => {
         expect(await page.locator(".suggest-widget.visible").count()).toBe(0);
         expect(await page.locator(".inline-md-skill-error-message").count()).toBe(0);
     });
+
+    it("does not paint markdown bullets or list gaps on YAML sequence dashes", async () => {
+        const yamlLine = await page.evaluate(() => {
+            const fold = (value: string | null) => (value ?? "").replaceAll("\u00a0", " ");
+            const line = [...document.querySelectorAll("#editor .view-line")].find((entry) =>
+                fold(entry.textContent).includes("id: design-import"),
+            );
+            if (!line) {
+                return { found: false, bulletCount: 0, gap: false };
+            }
+            return {
+                found: true,
+                bulletCount: line.querySelectorAll(".inline-md-list-mark").length,
+                gap: line.classList.contains("inline-md-list-gap-after"),
+            };
+        });
+        expect(yamlLine.found).toBe(true);
+        expect(yamlLine.bulletCount).toBe(0);
+        expect(yamlLine.gap).toBe(false);
+    });
 });

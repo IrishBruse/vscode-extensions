@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { fitColumnWidths } from "../columns";
+import { fitColumnWidths, tableCellMeasureText } from "../columns";
 
 describe("fitColumnWidths", () => {
     it("keeps each column at its content width when the table fits", () => {
@@ -39,5 +39,13 @@ describe("fitColumnWidths", () => {
 
     it("returns zeros when the editor width is zero", () => {
         expect(fitColumnWidths([10, 10], [4, 4], 0)).toEqual([0, 0]);
+    });
+});
+
+describe("tableCellMeasureText", () => {
+    it("reads textContent so a hidden cell still reports its words", () => {
+        expect(tableCellMeasureText({ textContent: "Alignment" })).toBe("Alignment");
+        expect(tableCellMeasureText({ textContent: "  Extra\u00a0detail  " })).toBe("Extra detail");
+        expect(tableCellMeasureText({ textContent: null })).toBe("");
     });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Scope } from "../../../document/types";
 import { parseScopes } from "../../../document/scopes";
+import { readFrontMatter } from "../../../skill/yamlFrontMatter";
 import {
     lineModelFromSource,
     listGapPaints,
@@ -226,6 +227,21 @@ describe("listMarkerBulletClass", () => {
     it("includes the indent suffix", () => {
         expect(listMarkerBulletClass(2)).toBe("inline-md-list-bullet inline-md-list-indent-2");
         expect(listMarkerBulletClass(30)).toBe("inline-md-list-bullet inline-md-list-indent-24");
+    });
+});
+
+describe("listItemStartLines front matter", () => {
+    it("ignores YAML sequence dashes inside front matter", () => {
+        const source = "---\nsources:\n  - id: one\n---\n- body\n";
+        const model = lineModelFromSource(source);
+        const starts = listItemStartLines(
+            model,
+            parseScopes(source),
+            4,
+            undefined,
+            readFrontMatter(source)?.end,
+        );
+        expect(starts.map((start) => start.lineNumber)).toEqual([5]);
     });
 });
 

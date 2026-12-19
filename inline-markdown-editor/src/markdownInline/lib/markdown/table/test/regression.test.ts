@@ -24,9 +24,20 @@ describe("table layout", () => {
             const source = api.getDocument();
             api.setCursor(source.length);
         });
-        await page.waitForFunction(
-            () => document.querySelectorAll(".inline-md-table table").length >= 3,
-        );
+        await page.waitForFunction(() => {
+            const fold = (value: string | null) => (value ?? "").replaceAll("\u00a0", " ");
+            const line = [...document.querySelectorAll("#editor .view-line")].find((entry) =>
+                fold(entry.textContent).includes("Tables:"),
+            );
+            const heading = fold(
+                line instanceof HTMLElement ? line.innerText : (line?.textContent ?? null),
+            );
+            return (
+                document.querySelectorAll(".inline-md-table table").length >= 3 &&
+                heading.includes("Tables:") &&
+                !heading.includes("##")
+            );
+        });
     });
 
     afterAll(async () => {
@@ -383,5 +394,60 @@ describe("table layout", () => {
         expect(report.compatibility?.parts).toBe(1);
         expect(report.alwaysApply?.right ?? 0).toBeLessThanOrEqual(report.linesRight + 1);
         expect(report.compatibility?.right ?? 0).toBeLessThanOrEqual(report.linesRight + 1);
+    });
+
+    it("keeps a table wide after it scrolls into view without a click", async () => {
+        await page.setViewportSize({ width: 900, height: 700 });
+        await page.goto("http://127.0.0.1:5175/?fixture=table-columns.md&chrome=0", {
+            waitUntil: "domcontentloaded",
+        });
+        await page.waitForFunction(() => {
+            const booting = document
+                .querySelector(".inline-md-root")
+                ?.classList.contains("inline-md-booting");
+            const text = (
+                document.querySelector("#editor .view-lines")?.textContent ?? ""
+            ).replaceAll("\u00a0", " ");
+            return !booting && text.includes("Table column wrap");
+        });
+        await page.evaluate(() => {
+            const api = (
+                window as unknown as {
+                    __inlineMarkdown: {
+                        revealLine(line: number): void;
+                        setCursor(offset: number): void;
+                    };
+                }
+            ).__inlineMarkdown;
+            api.setCursor(0);
+            api.revealLine(33);
+        });
+        await page.waitForFunction(() => {
+            const cell = [...document.querySelectorAll(".inline-md-table th")].find((entry) =>
+                (entry.textContent ?? "").includes("Alignment"),
+            );
+            return (cell?.getBoundingClientRect().width ?? 0) > 40;
+        });
+        const report = await page.evaluate(() => {
+            const frame = [...document.querySelectorAll(".inline-md-table")].find((entry) =>
+                (entry.textContent ?? "").includes("Alignment"),
+            );
+            const table = frame?.querySelector("table");
+            const header = [...(table?.querySelectorAll("th") ?? [])].find((entry) =>
+                (entry.textContent ?? "").includes("Alignment"),
+            );
+            const lines = document.querySelector("#editor .view-lines")?.getBoundingClientRect();
+            return {
+                tableWidth: table?.getBoundingClientRect().width ?? 0,
+                headerWidth: header?.getBoundingClientRect().width ?? 0,
+                headerScroll: header instanceof HTMLElement ? header.scrollWidth : 0,
+                headerClient: header instanceof HTMLElement ? header.clientWidth : 0,
+                linesWidth: lines?.width ?? 0,
+            };
+        });
+        expect(report.headerWidth).toBeGreaterThan(40);
+        expect(report.headerScroll).toBeLessThanOrEqual(report.headerClient + 1);
+        expect(report.tableWidth).toBeGreaterThan(report.linesWidth * 0.5);
+        expect(report.tableWidth).toBeLessThanOrEqual(report.linesWidth + 1);
     });
 });

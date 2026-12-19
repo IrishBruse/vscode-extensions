@@ -221,7 +221,9 @@ describe("GitHub alert quotes", () => {
                 "color-mix(in srgb, var(--vscode-descriptionForeground) 60%, transparent)";
             const faded = getComputedStyle(probe).color;
             probe.remove();
-            const text = fold(document.querySelector("#editor .view-lines")?.textContent ?? "");
+            const text = fold(document.querySelector("#editor .view-lines")?.textContent ?? "")
+                .replace(/\s+/g, " ")
+                .trim();
             return {
                 editor,
                 faded,

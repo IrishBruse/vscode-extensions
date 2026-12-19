@@ -1,7 +1,7 @@
 :root {
     --vscode-editor-background: #1e1e1e;
     --vscode-editor-foreground: #d4d4d4;
-    --vscode-editor-font-family: ui-sans-serif, system-ui, sans-serif;
+    --vscode-editor-font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --ib-md-heading-1: #d19a66;
     --ib-md-heading-2: #e06c75;
     --ib-md-heading-3: #61afef;
@@ -13,6 +13,8 @@
     --vscode-textBlockQuote-background: #7f7f7f1a;
     --vscode-textBlockQuote-border: #4b5163;
     --vscode-descriptionForeground: #9da5b4;
+    --ib-md-diff-inserted: rgba(155, 185, 85, 0.3);
+    --ib-md-diff-removed: rgba(255, 0, 0, 0.3);
     color-scheme: dark;
 }
 
@@ -80,4 +82,18 @@ body > #editor {
     height: auto;
     flex: 1 1 auto;
     min-height: 0;
+}
+
+html.inline-md-playground-host body {
+    display: block;
+}
+
+html.inline-md-playground-host #toolbar {
+    display: none;
+}
+
+html.inline-md-playground-host body > #editor.inline-md-root,
+html.inline-md-playground-host body > #editor {
+    height: 100%;
+    flex: none;
 }

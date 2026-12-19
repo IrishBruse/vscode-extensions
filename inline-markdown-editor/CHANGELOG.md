@@ -5,6 +5,15 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+## 0.8.27
+
+- **Fix**: YAML list dashes in front matter stay plain source instead of markdown bullets and list spacing.
+- **Fix**: A click on a visible line in a long file keeps the caret there instead of jumping to the end of the file.
+
+## 0.8.26
+
+- **Fix**: Tables that start below the fold keep their column widths when they scroll into view.
+
 ## 0.8.25
 
 - **Fix**: Opening a markdown file no longer shows a native webview scrollbar before Monaco finishes its first layout.

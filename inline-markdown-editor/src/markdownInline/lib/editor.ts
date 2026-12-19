@@ -530,18 +530,34 @@ export function mountInlineEditor(
         ) {
             return;
         }
-        const last = [...column.querySelectorAll(".view-line")].at(-1);
-        if (
-            !(last instanceof HTMLElement) ||
-            event.clientY <= last.getBoundingClientRect().bottom
-        ) {
-            return;
-        }
         const currentModel = editor.getModel();
         if (!currentModel) {
             return;
         }
         const lineNumber = currentModel.getLineCount();
+        const showsLastLine = editor
+            .getVisibleRanges()
+            .some(
+                (range) => range.startLineNumber <= lineNumber && range.endLineNumber >= lineNumber,
+            );
+        if (!showsLastLine) {
+            return;
+        }
+        // Monaco recycles `.view-line` nodes, so DOM order is not the visual order.
+        let lastBottom = Number.NEGATIVE_INFINITY;
+        for (const node of column.querySelectorAll(".view-line")) {
+            if (!(node instanceof HTMLElement)) {
+                continue;
+            }
+            const box = node.getBoundingClientRect();
+            if (box.height < 1) {
+                continue;
+            }
+            lastBottom = Math.max(lastBottom, box.bottom);
+        }
+        if (!Number.isFinite(lastBottom) || event.clientY <= lastBottom) {
+            return;
+        }
         event.preventDefault();
         editor.focus();
         editor.setPosition({ lineNumber, column: currentModel.getLineMaxColumn(lineNumber) });
@@ -693,8 +709,10 @@ export function mountInlineEditor(
                         return;
                     }
                     fitNow();
+                    refresh();
                     requestAnimationFrame(() => {
                         fitNow();
+                        refresh();
                         requestAnimationFrame(() => {
                             fitNow();
                             presentation.relayoutTables();
@@ -708,12 +726,9 @@ export function mountInlineEditor(
                 };
                 settleAndReveal();
             };
-            const gate = options.deferRevealUntil;
-            if (gate === undefined) {
-                complete();
-                return;
-            }
-            void gate.then(complete, complete);
+            const fontsReady = document.fonts?.ready.then(() => undefined) ?? Promise.resolve();
+            const stylesReady = options.deferRevealUntil ?? Promise.resolve();
+            void Promise.all([stylesReady, fontsReady]).then(complete, complete);
         });
     };
     const scheduleInitialReveal = (): void => {

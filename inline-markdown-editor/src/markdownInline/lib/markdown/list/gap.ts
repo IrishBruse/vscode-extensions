@@ -235,18 +235,27 @@ function lineInSpan(lineNumber: number, span: LineSpan | undefined): boolean {
     return lineNumber >= span.startLine && lineNumber <= span.endLine;
 }
 
+function offsetInFrontMatter(offset: number, frontMatterEnd: number | undefined): boolean {
+    return frontMatterEnd !== undefined && offset < frontMatterEnd;
+}
+
 export function listItemStartLines(
     model: TextLineModel,
     scopes: readonly Scope[],
     tabSize: number,
     span?: LineSpan,
+    frontMatterEnd?: number,
 ): ListItemStart[] {
     const keyed = new Map<number, ListItemStart>();
 
     for (const scope of scopes) {
         if (scope.kind === "listMarker") {
             const marker = scope.markers[0];
-            if (!marker || markerIsTask(scopes, marker.end, model)) {
+            if (
+                !marker ||
+                markerIsTask(scopes, marker.end, model) ||
+                offsetInFrontMatter(marker.start, frontMatterEnd)
+            ) {
                 continue;
             }
             const start = startFromListMarker(model, marker, tabSize);
@@ -261,7 +270,7 @@ export function listItemStartLines(
             continue;
         }
         const marker = scope.markers[0];
-        if (!marker) {
+        if (!marker || offsetInFrontMatter(marker.start, frontMatterEnd)) {
             continue;
         }
         const start = startFromTask(model, marker, tabSize);

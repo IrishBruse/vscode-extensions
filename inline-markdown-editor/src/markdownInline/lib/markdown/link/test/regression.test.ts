@@ -34,8 +34,11 @@ describe("link syntax colors", () => {
         });
         await page.waitForFunction(() => {
             const fold = (value: string | null) => (value ?? "").replaceAll("\u00a0", " ");
-            return [...document.querySelectorAll("#editor .view-line")].some((line) =>
-                fold(line.textContent).includes("https://example.com"),
+            return [...document.querySelectorAll("#editor .view-line span")].some(
+                (span) =>
+                    span.classList.contains("inline-md-link-punctuation") &&
+                    fold(span.textContent) === "[" &&
+                    !span.classList.contains("inline-md-hidden"),
             );
         });
     }, 45_000);

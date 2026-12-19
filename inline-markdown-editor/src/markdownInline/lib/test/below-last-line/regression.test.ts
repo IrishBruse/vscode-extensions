@@ -26,7 +26,7 @@ async function belowPoint(page: Page): Promise<BelowPoint> {
             endY: line.top + line.height / 2,
             belowX: line.left + 48,
             paddingY: line.bottom + 20,
-            rootY: box.bottom + 30,
+            rootY: Math.min(box.bottom - 8, window.innerHeight - 8),
         };
     });
 }
@@ -62,6 +62,143 @@ async function pointerCursor(page: Page, x: number, y: number): Promise<string> 
         { x, y },
     );
 }
+
+describe("click on a visible line in a long file", () => {
+    let browser: Browser;
+    let page: Page;
+
+    beforeAll(async () => {
+        const opened = await openPlayground(fixture, "The note ends here.");
+        browser = opened.browser;
+        page = opened.page;
+    });
+
+    afterAll(async () => {
+        await browser?.close();
+    });
+
+    it("keeps the caret on the clicked line when Monaco reuses view-line nodes", async () => {
+        const text = Array.from(
+            { length: 80 },
+            (_, index) => `Paragraph ${index + 1}. Stay on this line.`,
+        ).join("\n");
+        await page.evaluate((value) => {
+            const api = (
+                window as unknown as {
+                    __inlineMarkdown: {
+                        setDocument(next: string): void;
+                        revealLine(line: number): void;
+                    };
+                }
+            ).__inlineMarkdown;
+            api.setDocument(value);
+        }, text);
+        await page.waitForFunction(() => {
+            const shown = (
+                document.querySelector("#editor .view-lines")?.textContent ?? ""
+            ).replaceAll("\u00a0", " ");
+            return shown.includes("Paragraph 1");
+        });
+        await page.evaluate(
+            () =>
+                new Promise<void>((resolve) => {
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => resolve());
+                    });
+                }),
+        );
+        const reveal = async (line: number, marker: string, minTop: number, maxTop: number) => {
+            await page.evaluate((next) => {
+                (
+                    window as unknown as {
+                        __inlineMarkdown: { revealLine(line: number): void };
+                    }
+                ).__inlineMarkdown.revealLine(next);
+            }, line);
+            await page.waitForFunction(
+                ({ marker: text, minTop: low, maxTop: high }) => {
+                    const content = document.querySelector("#editor .lines-content");
+                    const top =
+                        content instanceof HTMLElement
+                            ? Number.parseFloat(content.style.top || "0")
+                            : 0;
+                    const shown = (
+                        document.querySelector("#editor .view-lines")?.textContent ?? ""
+                    ).replaceAll("\u00a0", " ");
+                    return top >= low && top <= high && shown.includes(text);
+                },
+                { marker, minTop, maxTop },
+            );
+        };
+        await reveal(40, "Paragraph 41", -800, -400);
+        await reveal(8, "Paragraph 9", -200, -80);
+        const target = await page.evaluate(() => {
+            const nodes = [...document.querySelectorAll("#editor .view-line")];
+            const lastDom = nodes.at(-1);
+            const lastDomBottom = lastDom?.getBoundingClientRect().bottom ?? 0;
+            const row = nodes
+                .map((node) => ({
+                    box: node.getBoundingClientRect(),
+                    text: (node.textContent ?? "").replaceAll("\u00a0", " "),
+                }))
+                .find(
+                    (entry) =>
+                        entry.box.height > 8 &&
+                        entry.box.top > lastDomBottom + 2 &&
+                        entry.text.includes("Paragraph"),
+                );
+            if (!row) {
+                return null;
+            }
+            return {
+                x: row.box.left + 24,
+                y: row.box.top + row.box.height / 2,
+                text: row.text,
+            };
+        });
+        expect(target).not.toBeNull();
+        if (!target) {
+            return;
+        }
+        const before = await page.evaluate(() => {
+            const content = document.querySelector("#editor .lines-content");
+            return content instanceof HTMLElement ? Number.parseFloat(content.style.top || "0") : 0;
+        });
+        await page.mouse.click(target.x, target.y);
+        await page.evaluate(
+            () =>
+                new Promise<void>((resolve) => {
+                    requestAnimationFrame(() => {
+                        requestAnimationFrame(() => resolve());
+                    });
+                }),
+        );
+        const after = await page.evaluate(() => {
+            const api = (
+                window as unknown as {
+                    __inlineMarkdown: { getCursor(): number; getDocument(): string };
+                }
+            ).__inlineMarkdown;
+            const content = document.querySelector("#editor .lines-content");
+            const documentText = api.getDocument();
+            const cursor = api.getCursor();
+            const lineStart = documentText.lastIndexOf("\n", Math.max(0, cursor - 1)) + 1;
+            const lineEnd = documentText.indexOf("\n", cursor);
+            return {
+                cursor,
+                length: documentText.length,
+                line: documentText.slice(lineStart, lineEnd < 0 ? documentText.length : lineEnd),
+                scroll:
+                    content instanceof HTMLElement
+                        ? Number.parseFloat(content.style.top || "0")
+                        : 0,
+            };
+        });
+        expect(after.line).toBe(target.text);
+        expect(after.cursor).toBeLessThan(after.length);
+        expect(Math.abs(after.scroll - before)).toBeLessThan(80);
+    });
+});
 
 describe("click below the last line", () => {
     let browser: Browser;

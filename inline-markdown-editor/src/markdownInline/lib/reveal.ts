@@ -63,6 +63,13 @@ export function revealMarker(input: RevealInput): RevealAction {
         return "occupy";
     }
     if (
+        (input.scope.kind === "listMarker" || input.scope.kind === "task") &&
+        input.frontMatterEnd !== undefined &&
+        input.marker.start < input.frontMatterEnd
+    ) {
+        return "raw";
+    }
+    if (
         (input.scope.kind === "image" || input.scope.kind === "thematicBreak") &&
         input.singleLine
     ) {

@@ -30,6 +30,12 @@ function scaleToRoom(room: number, weights: readonly number[]): number[] {
     return scaled;
 }
 
+// Cell text for column measurement.
+// `innerText` is empty while Monaco hides an off-screen table (`visibility: hidden`).
+export function tableCellMeasureText(cell: { readonly textContent: string | null }): string {
+    return (cell.textContent ?? "").replaceAll("\u00a0", " ").replace(/\s+/g, " ").trim();
+}
+
 // Widths that fit in the editor.
 // The widest column shrinks first, down to its longest word.
 // The next widest column shrinks only when the table is still too wide.

@@ -14,9 +14,20 @@ async function caretOutsideTables(page: Page): Promise<void> {
         const source = api.getDocument();
         api.setCursor(source.length);
     });
-    await page.waitForFunction(
-        () => document.querySelectorAll(".inline-md-table table").length >= 3,
-    );
+    await page.waitForFunction(() => {
+        const fold = (value: string | null) => (value ?? "").replaceAll("\u00a0", " ");
+        const line = [...document.querySelectorAll("#editor .view-line")].find((entry) =>
+            fold(entry.textContent).includes("Tables:"),
+        );
+        const heading = fold(
+            line instanceof HTMLElement ? line.innerText : (line?.textContent ?? null),
+        );
+        return (
+            document.querySelectorAll(".inline-md-table table").length >= 3 &&
+            heading.includes("Tables:") &&
+            !heading.includes("##")
+        );
+    });
 }
 
 describe("tables", () => {

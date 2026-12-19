@@ -161,11 +161,32 @@ async function main(): Promise<void> {
 
     const text = await selected.load();
     const baseUrl = documentUrl(selected);
+    const stylesReady = Promise.all([
+        document.fonts.ready.then(() => undefined),
+        ...[...document.querySelectorAll('link[rel="stylesheet"]')].map(
+            (node) =>
+                new Promise<void>((resolve) => {
+                    if (!(node instanceof HTMLLinkElement) || node.sheet) {
+                        resolve();
+                        return;
+                    }
+                    const done = (): void => {
+                        node.removeEventListener("load", done);
+                        node.removeEventListener("error", done);
+                        resolve();
+                    };
+                    node.addEventListener("load", done);
+                    node.addEventListener("error", done);
+                    window.setTimeout(done, 2500);
+                }),
+        ),
+    ]).then(() => undefined);
     let editor: InlineEditorHandle;
     editor = mountInlineEditor(parent, {
         text,
         documentUrl: baseUrl,
         skillFrontMatter: isSkillMarkdownPath(selected.id),
+        deferRevealUntil: stylesReady,
         onLink(href) {
             if (
                 tryRevealHeadingFragment(href, editor.getDocument(), baseUrl, (line) =>

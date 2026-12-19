@@ -25,6 +25,12 @@ async function waitForEditor(page: Page, marker: string | undefined): Promise<tr
                 if (message) {
                     return message;
                 }
+                const booting = document
+                    .querySelector(".inline-md-root")
+                    ?.classList.contains("inline-md-booting");
+                if (booting) {
+                    return false;
+                }
                 if (id === undefined) {
                     return typeof (window as unknown as { __inlineMarkdown?: unknown })
                         .__inlineMarkdown !== "undefined"
@@ -85,7 +91,9 @@ export async function openPlayground(
                   : fixture.includes("skill/")
                     ? "markdown-skill-fixture"
                     : "Hello"));
-    await page.goto(`${playground}/?fixture=${fixture}`, { waitUntil: "domcontentloaded" });
+    await page.goto(`${playground}/?fixture=${fixture}&chrome=0`, {
+        waitUntil: "domcontentloaded",
+    });
     let opened = await waitForEditor(page, readyMarker);
     if (opened !== true) {
         await page.reload({ waitUntil: "domcontentloaded" });
@@ -95,6 +103,14 @@ export async function openPlayground(
         }
     }
     await page.evaluate(() => document.fonts.ready);
+    await page.evaluate(
+        () =>
+            new Promise<void>((resolve) => {
+                requestAnimationFrame(() => {
+                    requestAnimationFrame(() => resolve());
+                });
+            }),
+    );
     await page.addStyleTag({
         content:
             ".monaco-editor .cursors-layer, .monaco-editor .current-line { opacity: 0 !important; }",
