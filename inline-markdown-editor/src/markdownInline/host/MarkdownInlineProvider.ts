@@ -207,6 +207,17 @@ function getEditorHtml(
         .inline-md-table td:last-child {
             border-right: 2px solid var(--vscode-editorWidget-border, #3c3c3c);
         }
+        .inline-md-table tbody tr:not(.inline-md-table-rule) td {
+            background-image: linear-gradient(
+                var(--vscode-editorWidget-border, #3c3c3c),
+                var(--vscode-editorWidget-border, #3c3c3c)
+            );
+            background-repeat: no-repeat;
+            background-position: bottom;
+            background-size: 100% 1px;
+            background-origin: border-box;
+            background-clip: border-box;
+        }
         .inline-md-table table {
             border-collapse: separate;
             border-spacing: 0;

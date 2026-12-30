@@ -5,6 +5,10 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+## 0.9.0
+
+- **Add**: Tables show a 1px border between rows.
+
 ## 0.8.27
 
 - **Fix**: YAML list dashes in front matter stay plain source instead of markdown bullets and list spacing.

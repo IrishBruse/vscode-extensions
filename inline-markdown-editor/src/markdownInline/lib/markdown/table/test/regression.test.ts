@@ -101,9 +101,11 @@ describe("table layout", () => {
                 ".inline-md-table tbody tr:not(.inline-md-table-rule) td",
             );
             const bodyStyle = bodyCell instanceof HTMLElement ? getComputedStyle(bodyCell) : null;
+            const bodyRow = bodyCell?.closest("tr");
             return {
                 appleHeight: appleBox?.height ?? 0,
                 plainHeight: plain?.getBoundingClientRect().height ?? 0,
+                bodyRowHeight: bodyRow?.getBoundingClientRect().height ?? 0,
                 inZone: document.querySelector(".inline-md-table[monaco-view-zone]") !== null,
                 hitTable: (hit?.closest(".inline-md-table") ?? null) !== null,
                 covered,
@@ -112,11 +114,14 @@ describe("table layout", () => {
                 ruleSize: ruleStyle?.backgroundSize ?? "",
                 bodyLeft: Number.parseFloat(bodyStyle?.borderLeftWidth ?? "0"),
                 bodyBottom: Number.parseFloat(bodyStyle?.borderBottomWidth ?? "0"),
+                bodyRulePosition: bodyStyle?.backgroundPosition ?? "",
+                bodyRuleSize: bodyStyle?.backgroundSize ?? "",
             };
         });
         expect(report.inZone).toBe(false);
         expect(report.appleHeight).toBeGreaterThan(8);
         expect(report.appleHeight).toBeCloseTo(report.plainHeight, 0);
+        expect(report.bodyRowHeight).toBeCloseTo(report.plainHeight, 0);
         expect(report.hitTable).toBe(true);
         expect(report.covered).toEqual([
             { needle: "Fruit", height: expect.closeTo(report.plainHeight, 0), numbered: true },
@@ -129,6 +134,8 @@ describe("table layout", () => {
         expect(report.ruleSize).toBe("100% 2px");
         expect(report.bodyLeft).toBeGreaterThan(0);
         expect(report.bodyBottom).toBe(0);
+        expect(report.bodyRulePosition).toBe("50% 100%");
+        expect(report.bodyRuleSize).toBe("100% 1px");
     });
 
     it("grows a wrapped cell and keeps the next line number on the next row", async () => {
