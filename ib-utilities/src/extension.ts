@@ -10,7 +10,7 @@ import { activateGitCommands } from "./lib/git/activateGitCommands";
 import { registerMermaidCustomEditor } from "./mermaidEditor/MermaidCustomEditorProvider";
 import { registerMarkdownMermaidFeatures } from "./mermaidEditor/registerMarkdownMermaid";
 import { LocalPortsViewProvider } from "./ports/LocalPortsView";
-import { TerminalAgentsViewProvider } from "./terminalAgents/TerminalAgentsView";
+import { JustRecipesViewProvider } from "./justRecipes/JustRecipesView";
 import { SnippetViewProvider } from "./snippetEditor/SnippetView";
 import { copyScmResourcePath, copyScmResourceRelativePath } from "./scm/copyResourcePath";
 import { copyGithubHeadFileUrl } from "./scm/copyGithubHeadFileUrl";
@@ -40,7 +40,7 @@ export function activate(context: ExtensionContext) {
     );
     activateGitCommands(context);
     LocalPortsViewProvider.activate(context);
-    TerminalAgentsViewProvider.activate(context);
+    JustRecipesViewProvider.activate(context);
 }
 
 export function deactivate(): Promise<void> {

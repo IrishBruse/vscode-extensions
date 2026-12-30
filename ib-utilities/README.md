@@ -6,6 +6,7 @@ A Visual Studio Code extension with snippet tools, GitHub helpers, Mermaid previ
 
 **Requirements:** VS Code `^1.140.0`.
 The [GitHub CLI](https://cli.github.com/) (`gh`) must be on your `PATH` for pull-request features (or set `ib-utilities.github.ghPath`).
+The [`just`](https://github.com/casey/just) command runner must be on your `PATH` for the **Just** recipes panel.
 
 ## Quick start
 
@@ -13,6 +14,7 @@ The [GitHub CLI](https://cli.github.com/) (`gh`) must be on your `PATH` for pull
 2. Open a git repository to use **Open on GitHub** and **Diff** on each Source Control repository header.
 3. Open the **Snippet Manager** activity bar to manage snippets.
 4. Open the **Localhost** view to see listening ports.
+5. Open the **Just** activity bar to list recipes from the workspace `justfile`.
 
 ## Features
 
@@ -33,6 +35,15 @@ Each Git repository header in Source Control has two buttons:
   If the branch has no pull request, Diff uses `main`, then `master`.
 
 Additional commands (create draft PR, copy PR URL, mark PR ready, set base branch, and open PR review) are available from the Command Palette.
+
+### Just recipes
+
+The **Just** activity bar lists recipes from `just` in each workspace folder.
+
+- The row shows the recipe name and its doc comment.
+- Click a recipe to run `just <recipe>` in a new terminal.
+- If the recipe needs arguments, the panel asks for each required value first.
+- Refresh from the title bar, or save the `justfile` to reload the list.
 
 ### Localhost
 

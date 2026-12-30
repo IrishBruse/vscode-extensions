@@ -45,11 +45,69 @@
                 "title": "Open Grok Build UI",
                 "icon": "$(comment-discussion)",
                 "category": "Grok Build UI"
+            },
+            {
+                "command": "grok-build-ui.newChat",
+                "title": "New Chat",
+                "shortTitle": "New Chat",
+                "icon": "$(add)",
+                "category": "Grok Build UI"
+            },
+            {
+                "command": "grok-build-ui.refreshAgents",
+                "title": "Refresh Agents",
+                "shortTitle": "Refresh",
+                "icon": "$(refresh)",
+                "category": "Grok Build UI"
+            },
+            {
+                "command": "grok-build-ui.openAgentChat",
+                "title": "Open Chat",
+                "category": "Grok Build UI"
+            },
+            {
+                "command": "grok-build-ui.openDraftChat",
+                "title": "Open Chat",
+                "category": "Grok Build UI"
             }
-        ]
+        ],
+        "viewsContainers": {
+            "activitybar": [
+                {
+                    "id": "grokBuildUiAgents",
+                    "title": "Agents",
+                    "icon": "icon.png"
+                }
+            ]
+        },
+        "views": {
+            "grokBuildUiAgents": [
+                {
+                    "id": "grok-build-ui.agents",
+                    "name": "Agents",
+                    "contextualTitle": "Grok chats"
+                }
+            ]
+        },
+        "menus": {
+            "view/title": [
+                {
+                    "command": "grok-build-ui.newChat",
+                    "when": "view == grok-build-ui.agents",
+                    "group": "navigation@-1"
+                },
+                {
+                    "command": "grok-build-ui.refreshAgents",
+                    "when": "view == grok-build-ui.agents",
+                    "group": "navigation"
+                }
+            ]
+        }
     },
     "activationEvents": [
-        "onCommand:grok-build-ui.openChat"
+        "onCommand:grok-build-ui.newChat",
+        "onCommand:grok-build-ui.openChat",
+        "onView:grok-build-ui.agents"
     ],
     "icon": "icon.png",
     "engines": {

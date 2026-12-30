@@ -369,12 +369,13 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
         }
         const blockDiffPeer = hasExplicitTextEditorTab(document.uri);
         const viewColumn = webviewPanel.viewColumn;
+        const panelLive = { active: webviewPanel.active, disposed: false };
         const paintsDiff = (): boolean => {
-            if (blockDiffPeer) {
+            if (blockDiffPeer || panelLive.disposed) {
                 return false;
             }
             const activeInput = activeTabInputForView(viewColumn);
-            if (webviewPanel.active && activeInput !== undefined) {
+            if (panelLive.active && activeInput !== undefined) {
                 if (isStandaloneMarkdownTabInput(activeInput, document.uri, viewColumn)) {
                     return false;
                 }
@@ -384,7 +385,7 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
             }
             if (
                 hasIndependentStandaloneMarkdownTab(document.uri, viewColumn) &&
-                (!webviewPanel.active || activeInput === undefined)
+                (!panelLive.active || activeInput === undefined)
             ) {
                 return false;
             }
@@ -412,6 +413,7 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                       const activePeer = markdownDiffPeer(document.uri, viewColumn);
                       return activePeer ? diffPaintFor(document, activePeer) : undefined;
                   },
+            panelLive,
         });
     }
 
@@ -495,6 +497,7 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
             readonly diff?: () => DiffPaint | undefined;
             readonly alsoWatch?: Uri;
             readonly onScroll?: (line: number) => void;
+            readonly panelLive?: { active: boolean; disposed: boolean };
         },
     ): { reveal(line: number): void } {
         const mediaRoot = Uri.joinPath(this.context.extensionUri, "media", "markdownInline");
@@ -514,6 +517,18 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
         let editQueue = Promise.resolve();
         let webviewReady = false;
         let htmlContentIsPrefix = false;
+        let panelDisposed = false;
+        const viewColumn = webviewPanel.viewColumn;
+        const panelIsActive = (): boolean => {
+            if (panelDisposed) {
+                return false;
+            }
+            try {
+                return webviewPanel.active;
+            } catch {
+                return false;
+            }
+        };
 
         const logPostDiff = (
             via: string,
@@ -529,6 +544,9 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
         };
 
         const publishDiffPaint = (via: string): void => {
+            if (panelDisposed) {
+                return;
+            }
             const paint = options.diff?.();
             if (htmlContentIsPrefix) {
                 htmlContentIsPrefix = false;
@@ -582,8 +600,11 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
 
         renderHtml();
 
-        if (webviewPanel.active) {
+        if (panelIsActive()) {
             noteFocusedInlineMarkdownDocument(document.uri);
+        }
+        if (options.panelLive) {
+            options.panelLive.active = panelIsActive();
         }
 
         const documentUriKey = document.uri.toString();
@@ -601,7 +622,14 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
             ...(webviewPanel.onDidChangeViewState
                 ? [
                       webviewPanel.onDidChangeViewState(() => {
-                          if (webviewPanel.active) {
+                          if (panelDisposed) {
+                              return;
+                          }
+                          const active = panelIsActive();
+                          if (options.panelLive) {
+                              options.panelLive.active = active;
+                          }
+                          if (active) {
                               noteFocusedInlineMarkdownDocument(document.uri);
                           } else if (
                               getFocusedInlineMarkdownUri()?.toString() === document.uri.toString()
@@ -616,7 +644,7 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                   ]
                 : []),
             onOpenInlineMarkdownDocumentsChange(() => {
-                if (!webviewReady || !options.diff) {
+                if (panelDisposed || !webviewReady || !options.diff) {
                     return;
                 }
                 publishDiffPaint("inline-peer-opened");
@@ -676,7 +704,7 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                     case "history": {
                         if (message.command === "undo" || message.command === "redo") {
                             await editQueue;
-                            if (webviewPanel.active) {
+                            if (panelIsActive()) {
                                 await commands.executeCommand(message.command);
                             }
                         }
@@ -744,10 +772,12 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                 }
             }),
             workspace.onDidChangeTextDocument((event) => {
+                if (panelDisposed) {
+                    return;
+                }
                 const own = sameMarkdownResource(event.document.uri, document.uri);
                 const peerUri =
-                    options.alsoWatch ??
-                    markdownDiffPeer(document.uri, webviewPanel.viewColumn)?.other;
+                    options.alsoWatch ?? markdownDiffPeer(document.uri, viewColumn)?.other;
                 const peer = peerUri ? sameMarkdownResource(event.document.uri, peerUri) : false;
                 if ((!own && !peer) || !webviewReady) {
                     return;
@@ -774,15 +804,17 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                 }
             }),
             window.tabGroups.onDidChangeTabs(() => {
-                if (!webviewReady || !options.diff) {
+                if (panelDisposed || !webviewReady || !options.diff) {
                     return;
                 }
                 publishDiffPaint("tabs-changed");
             }),
             workspace.onDidOpenTextDocument((opened) => {
+                if (panelDisposed) {
+                    return;
+                }
                 const peerUri =
-                    options.alsoWatch ??
-                    markdownDiffPeer(document.uri, webviewPanel.viewColumn)?.other;
+                    options.alsoWatch ?? markdownDiffPeer(document.uri, viewColumn)?.other;
                 if (
                     !peerUri ||
                     !options.diff ||
@@ -794,6 +826,11 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                 publishDiffPaint("peer-opened");
             }),
             webviewPanel.onDidDispose(() => {
+                panelDisposed = true;
+                if (options.panelLive) {
+                    options.panelLive.disposed = true;
+                    options.panelLive.active = false;
+                }
                 for (const disposable of disposables) {
                     disposable.dispose();
                 }

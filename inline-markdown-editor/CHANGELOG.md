@@ -5,6 +5,13 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+- **Remove**: Skill front matter no longer shows the spec error sentence beside the field.
+- **Fix**: A wrapped front matter line keeps its indent when the text contains a colon.
+
+## 0.9.2
+
+- **Fix**: Closing an inline markdown editor no longer throws after the webview is disposed.
+
 ## 0.9.1
 
 - **Fix**: A normal markdown editor stays free of diff colors while a diff of that file is open in another tab.

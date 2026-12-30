@@ -43,6 +43,12 @@ function reduceAppState(state: AppState, action: AppAction): AppState {
           return { ...state, errorText: message.text, inFlight: false };
         case "turnComplete":
           return { ...state, inFlight: false };
+        case "transcript":
+          return {
+            ...state,
+            items: message.items,
+            inFlight: false,
+          };
         case "user":
           return {
             ...state,
@@ -71,22 +77,6 @@ function reduceAppState(state: AppState, action: AppAction): AppState {
       return state;
     }
   }
-}
-
-function ComposerStatus({
-  statusText,
-  errorText,
-}: {
-  statusText: string;
-  errorText: string;
-}): ReactElement | null {
-  const text = errorText.length > 0 ? errorText : statusText;
-  if (text.length === 0) {
-    return null;
-  }
-  const className =
-    errorText.length > 0 ? "composer-status composer-status--error" : "composer-status";
-  return <p className={className}>{text}</p>;
 }
 
 export function GrokBuildUiApp(): ReactElement {
@@ -130,8 +120,12 @@ export function GrokBuildUiApp(): ReactElement {
         <div ref={traceEndRef} className="agent-trace-follow-gap" aria-hidden="true" />
       </div>
       <div className="grok-build-ui-composer-stack">
-        <ComposerStatus statusText={state.statusText} errorText={state.errorText} />
-        <Composer onSend={onSend} sendDisabled={state.inFlight} />
+        <Composer
+          onSend={onSend}
+          sendDisabled={state.inFlight}
+          statusText={state.statusText}
+          errorText={state.errorText}
+        />
       </div>
     </div>
   );

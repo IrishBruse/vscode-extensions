@@ -1,12 +1,24 @@
+export type ChatTranscriptItem =
+  | { kind: "user"; text: string }
+  | { kind: "agent"; text: string };
+
 export type HostToWebviewMessage =
   | { type: "status"; text: string }
   | { type: "user"; text: string }
   | { type: "agent"; text: string }
+  | { type: "transcript"; items: ChatTranscriptItem[] }
   | { type: "turnComplete" }
   | { type: "error"; text: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
+}
+
+function isTranscriptItem(value: unknown): value is ChatTranscriptItem {
+  if (!isRecord(value) || typeof value.text !== "string") {
+    return false;
+  }
+  return value.kind === "user" || value.kind === "agent";
 }
 
 export function parseHostToWebviewMessage(raw: unknown): HostToWebviewMessage | undefined {
@@ -22,6 +34,9 @@ export function parseHostToWebviewMessage(raw: unknown): HostToWebviewMessage | 
   }
   if (type === "agent" && typeof raw.text === "string") {
     return { type: "agent", text: raw.text };
+  }
+  if (type === "transcript" && Array.isArray(raw.items) && raw.items.every(isTranscriptItem)) {
+    return { type: "transcript", items: raw.items };
   }
   if (type === "turnComplete") {
     return { type: "turnComplete" };

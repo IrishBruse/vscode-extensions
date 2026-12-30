@@ -14,7 +14,8 @@
   min-height: 0;
   overflow: auto;
   overflow-anchor: none;
-  width: 100%;
+  width: min(100%, 48rem);
+  margin-inline: auto;
   color: var(--grok-build-ui-text-primary);
   padding: var(--grok-build-ui-space-12);
 }
@@ -60,17 +61,8 @@
 .grok-build-ui-composer-stack {
   position: relative;
   flex-shrink: 0;
-  width: 100%;
+  width: min(100%, 48rem);
+  margin-inline: auto;
   padding: 0 var(--grok-build-ui-space-12);
-}
-
-.composer-status {
-  margin: 0 0 var(--grok-build-ui-space-6);
-  font-size: var(--grok-build-ui-font-size-x-small);
-  line-height: var(--grok-build-ui-line-height-heading);
-  color: var(--grok-build-ui-text-secondary);
-}
-
-.composer-status--error {
-  color: var(--vscode-errorForeground);
+  box-sizing: border-box;
 }

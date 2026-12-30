@@ -74,7 +74,7 @@ describe("skill front matter", () => {
         expect(names).toEqual(["compatibility"]);
     });
 
-    it("shows the spec error on an invalid name", async () => {
+    it("marks an invalid name and does not show the spec error text", async () => {
         await page.evaluate(() => {
             const api = (
                 window as unknown as {
@@ -86,10 +86,16 @@ describe("skill front matter", () => {
             ).__inlineMarkdown;
             api.setDocument(api.getDocument().replace("name: markdown-skill-fixture", "name: PDF"));
         });
-        const message = page.locator(".inline-md-skill-error-message");
-        await message.first().waitFor({ state: "visible" });
-        const shown = (await message.allInnerTexts()).join("").replaceAll("\u00a0", " ");
-        expect(shown).toContain("name must use lowercase letters, numbers, and hyphens.");
+        const mark = page.locator(".inline-md-skill-error");
+        await mark.first().waitFor({ state: "visible" });
+        const marked = (await mark.allInnerTexts()).join("").replaceAll("\u00a0", " ");
+        expect(marked).toContain("name: PDF");
+        const text = (await page.locator("#editor .view-lines").innerText()).replaceAll(
+            "\u00a0",
+            " ",
+        );
+        expect(text).not.toContain("name must use lowercase letters, numbers, and hyphens.");
+        expect(await page.locator(".inline-md-skill-error-message").count()).toBe(0);
     });
 });
 

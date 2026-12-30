@@ -55,11 +55,9 @@ export const Commands = {
 
     KillLocalPort: `ib-utilities.killLocalPort`,
 
-    RefreshTerminalAgents: `ib-utilities.refreshTerminalAgents`,
+    RefreshJustRecipes: `ib-utilities.refreshJustRecipes`,
 
-    FocusTerminalAgent: `ib-utilities.focusTerminalAgent`,
-
-    SpawnGrokTerminal: `ib-utilities.spawnGrokTerminal`,
+    RunJustRecipe: `ib-utilities.runJustRecipe`,
 
     ViewSnippetContainer: `workbench.view.snippetContainer`,
 } as const;
@@ -75,7 +73,7 @@ export const Views = {
 
     LocalPorts: `ib-utilities.localPorts`,
 
-    TerminalAgents: `ib-utilities.terminalAgents`,
+    JustRecipes: `ib-utilities.justRecipes`,
 } as const;
 
 export const Configuration = {

@@ -1,7 +1,7 @@
 {
     "name": "ib-utilities",
     "displayName": "IrishBruse's Utilities",
-    "version": "0.33.5",
+    "version": "0.33.6",
     "description": "A collection of utilities made by me",
     "categories": [
         "Other"
@@ -158,9 +158,9 @@
                     "icon": "media/snippet_icon.svg"
                 },
                 {
-                    "id": "terminalAgents",
-                    "title": "Agents",
-                    "icon": "$(terminal)"
+                    "id": "justRecipes",
+                    "title": "Just",
+                    "icon": "$(play)"
                 }
             ],
             "panel": [
@@ -187,12 +187,12 @@
                     "icon": "media/ports_icon.svg"
                 }
             ],
-            "terminalAgents": [
+            "justRecipes": [
                 {
-                    "id": "ib-utilities.terminalAgents",
-                    "name": "Agents",
-                    "contextualTitle": "Terminal agents",
-                    "icon": "$(terminal)"
+                    "id": "ib-utilities.justRecipes",
+                    "name": "Recipes",
+                    "contextualTitle": "Just recipes",
+                    "icon": "$(play)"
                 }
             ]
         },
@@ -358,21 +358,15 @@
                 "icon": "$(trash)"
             },
             {
-                "command": "ib-utilities.refreshTerminalAgents",
-                "title": "Refresh Agents",
+                "command": "ib-utilities.refreshJustRecipes",
+                "title": "Refresh Just Recipes",
                 "shortTitle": "Refresh",
                 "icon": "$(refresh)"
             },
             {
-                "command": "ib-utilities.focusTerminalAgent",
-                "title": "Focus Terminal Agent",
-                "shortTitle": "Focus"
-            },
-            {
-                "command": "ib-utilities.spawnGrokTerminal",
-                "title": "New Grok Terminal",
-                "shortTitle": "New Grok",
-                "icon": "$(add)"
+                "command": "ib-utilities.runJustRecipe",
+                "title": "Run Just Recipe",
+                "shortTitle": "Run"
             }
         ],
         "menus": {
@@ -496,13 +490,8 @@
                     "group": "navigation"
                 },
                 {
-                    "command": "ib-utilities.spawnGrokTerminal",
-                    "when": "view == ib-utilities.terminalAgents",
-                    "group": "navigation@-1"
-                },
-                {
-                    "command": "ib-utilities.refreshTerminalAgents",
-                    "when": "view == ib-utilities.terminalAgents",
+                    "command": "ib-utilities.refreshJustRecipes",
+                    "when": "view == ib-utilities.justRecipes",
                     "group": "navigation"
                 }
             ]
@@ -510,8 +499,8 @@
     },
     "activationEvents": [
         "onStartupFinished",
-        "onView:ib-utilities.localPorts",
-        "onView:ib-utilities.terminalAgents"
+        "onView:ib-utilities.justRecipes",
+        "onView:ib-utilities.localPorts"
     ],
     "icon": "logo.png",
     "engines": {

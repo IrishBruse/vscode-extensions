@@ -15,6 +15,18 @@ describe("parseHostToWebviewMessage", () => {
     });
   });
 
+  it("parses a transcript", () => {
+    expect(
+      parseHostToWebviewMessage({
+        type: "transcript",
+        items: [{ kind: "user", text: "hi" }],
+      }),
+    ).toEqual({
+      type: "transcript",
+      items: [{ kind: "user", text: "hi" }],
+    });
+  });
+
   it("rejects malformed payloads", () => {
     expect(parseHostToWebviewMessage({ type: "status" })).toBeUndefined();
     expect(parseHostToWebviewMessage("ready")).toBeUndefined();

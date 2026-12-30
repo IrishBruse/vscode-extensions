@@ -8,6 +8,7 @@ import {
     workspace,
     type ExtensionContext,
     type TextDocument,
+    type TextDocumentChangeEvent,
     type WebviewPanel,
 } from "vscode";
 import { MARKDOWN_INLINE_VIEW_TYPE, MarkdownInlineProvider } from "./MarkdownInlineProvider";
@@ -68,10 +69,12 @@ function expectNoNavigationCommands(): void {
 function panel(viewColumn = 1): {
     html: string[];
     dispose: ReturnType<typeof vi.fn>;
+    postMessage: ReturnType<typeof vi.fn>;
     view: WebviewPanel;
 } {
     const html: string[] = [];
     const dispose = vi.fn();
+    const postMessage = vi.fn();
     const view = {
         viewColumn,
         active: true,
@@ -85,10 +88,10 @@ function panel(viewColumn = 1): {
                 html.push(value);
             },
             onDidReceiveMessage: vi.fn(() => ({ dispose: vi.fn() })),
-            postMessage: vi.fn(),
+            postMessage,
         },
     };
-    return { html, dispose, view: view as unknown as WebviewPanel };
+    return { html, dispose, postMessage, view: view as unknown as WebviewPanel };
 }
 
 describe("MarkdownInlineProvider git open", () => {
@@ -97,6 +100,7 @@ describe("MarkdownInlineProvider git open", () => {
         mutableWindow.tabGroups.activeTabGroup = { activeTab: undefined };
         mutableWorkspace.textDocuments = [];
         vi.mocked(commands.executeCommand).mockClear();
+        vi.mocked(workspace.onDidChangeTextDocument).mockReturnValue({ dispose: vi.fn() });
     });
 
     it("keeps a changed git diff in the inline editor and paints the edit", async () => {
@@ -342,6 +346,49 @@ describe("MarkdownInlineProvider git open", () => {
         expectNoNavigationCommands();
     });
 
+    it("ignores panel reads after the webview is disposed", async () => {
+        const modified = Uri.file("/proj/readme.md");
+        const modifiedDocument = textDocument(modified, "work\n");
+        const opened = panel();
+        let onDisposed: (() => void) | undefined;
+        let onDocumentChanged: ((event: TextDocumentChangeEvent) => unknown) | undefined;
+        vi.mocked(opened.view.onDidDispose).mockImplementation((listener: () => void) => {
+            onDisposed = listener;
+            return { dispose: vi.fn() };
+        });
+        vi.mocked(workspace.onDidChangeTextDocument).mockImplementation((listener) => {
+            onDocumentChanged = listener;
+            return { dispose: vi.fn() };
+        });
+
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(modifiedDocument, opened.view, {
+            isCancellationRequested: false,
+            onCancellationRequested: vi.fn(),
+        });
+
+        Object.defineProperty(opened.view, "active", {
+            get: () => {
+                throw new Error("Webview is disposed");
+            },
+        });
+        Object.defineProperty(opened.view, "viewColumn", {
+            get: () => {
+                throw new Error("Webview is disposed");
+            },
+        });
+
+        expect(() => onDisposed?.()).not.toThrow();
+        expect(() =>
+            onDocumentChanged?.({
+                document: modifiedDocument,
+                contentChanges: [],
+                reason: undefined,
+            }),
+        ).not.toThrow();
+    });
+
     it("clears diff paint when the diff tab closes after the webview is ready", async () => {
         const modified = Uri.file("/proj/readme.md");
         const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
@@ -391,14 +438,12 @@ describe("MarkdownInlineProvider git open", () => {
             documentVersion: 1,
             messageSecret: messageSecretFrom(html),
         });
-        vi.mocked(opened.view.webview.postMessage).mockClear();
+        opened.postMessage.mockClear();
         mutableWindow.tabGroups.all = [];
         onTabsChanged?.();
 
-        expect(opened.view.webview.postMessage).toHaveBeenCalledWith(
-            expect.objectContaining({ type: "diff" }),
-        );
-        const clearMessage = vi.mocked(opened.view.webview.postMessage).mock.calls.at(-1)?.[0] as
+        expect(opened.postMessage).toHaveBeenCalledWith(expect.objectContaining({ type: "diff" }));
+        const clearMessage = opened.postMessage.mock.calls.at(-1)?.[0] as
             | { type: string; diff?: unknown }
             | undefined;
         expect(clearMessage?.type).toBe("diff");

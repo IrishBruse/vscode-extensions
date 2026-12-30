@@ -62,7 +62,7 @@ import {
     readFrontMatter,
     skillDirectoryName,
     skillFrontMatterIssues,
-    yamlFrontMatterWrapIndentColumns,
+    yamlFrontMatterWrapIndentColumnsForLines,
     type FrontMatterSpan,
 } from "./skill";
 import type { CursorContext, Scope, TextRange } from "./document/types";
@@ -1506,6 +1506,11 @@ export class InlinePresentation {
         const start = model.getPositionAt(0);
         const end = model.getPositionAt(clampOffset(Math.max(0, span.end - 1), length));
         const tabSize = model.getOptions().tabSize;
+        const frontMatterLines: string[] = [];
+        for (let line = start.lineNumber; line <= end.lineNumber; line += 1) {
+            frontMatterLines.push(model.getLineContent(line));
+        }
+        const wrapIndents = yamlFrontMatterWrapIndentColumnsForLines(frontMatterLines, tabSize);
         for (let line = start.lineNumber; line <= end.lineNumber; line += 1) {
             decorations.push({
                 range: new monaco.Range(line, 1, line, 1),
@@ -1515,7 +1520,7 @@ export class InlinePresentation {
                 },
             });
             const content = model.getLineContent(line);
-            const indentColumns = yamlFrontMatterWrapIndentColumns(content, tabSize);
+            const indentColumns = wrapIndents[line - start.lineNumber] ?? 0;
             if (indentColumns > 0 && content.length > 0) {
                 decorations.push({
                     range: new monaco.Range(line, 1, line, 2),
@@ -1557,7 +1562,6 @@ export class InlinePresentation {
                 ),
                 options: {
                     inlineClassName: "inline-md-skill-error",
-                    after: injected(` ${issue.message}`, "inline-md-skill-error-message"),
                 },
             });
         }

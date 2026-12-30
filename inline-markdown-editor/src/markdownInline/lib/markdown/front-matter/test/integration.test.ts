@@ -163,4 +163,71 @@ describe("normal markdown front matter", () => {
         expect(yamlLine.bulletCount).toBe(0);
         expect(yamlLine.gap).toBe(false);
     });
+
+    it("keeps wrapped block scalar text aligned when the line contains a colon", async () => {
+        await page.evaluate(() => {
+            const api = (
+                window as unknown as {
+                    __inlineMarkdown: {
+                        setDocument(text: string): void;
+                        setCursor(offset: number): void;
+                    };
+                }
+            ).__inlineMarkdown;
+            api.setDocument(
+                [
+                    "---",
+                    "description: |",
+                    "  Search tool for modern web development best practices.",
+                    "  Trigger immediately for: modals, tables, forms, validation, autofill, accessibility, custom selects, scrollbars, and image optimization.",
+                    "---",
+                    "",
+                    "Body",
+                    "",
+                ].join("\n"),
+            );
+            api.setCursor(0);
+        });
+        await page.waitForFunction(() => {
+            const text = (
+                document.querySelector("#editor .view-lines")?.textContent ?? ""
+            ).replaceAll("\u00a0", " ");
+            return text.includes("Trigger immediately for:");
+        });
+        const edges = await page.evaluate(() => {
+            const fold = (value: string | null) => (value ?? "").replaceAll("\u00a0", " ");
+            const letterLeft = (line: Element | undefined): number => {
+                if (!(line instanceof HTMLElement)) {
+                    return 0;
+                }
+                const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+                let node = walker.nextNode();
+                while (node) {
+                    const value = node.textContent ?? "";
+                    const index = value.search(/[A-Za-z]/);
+                    if (index >= 0) {
+                        const range = document.createRange();
+                        range.setStart(node, index);
+                        range.setEnd(node, index + 1);
+                        return range.getBoundingClientRect().left;
+                    }
+                    node = walker.nextNode();
+                }
+                return 0;
+            };
+            const lines = [...document.querySelectorAll("#editor .view-line")];
+            const first = lines.find((line) =>
+                fold(line.textContent).includes("Trigger immediately for:"),
+            );
+            const firstIndex = first ? lines.indexOf(first) : -1;
+            const wrap = firstIndex >= 0 ? lines[firstIndex + 1] : undefined;
+            return {
+                textLeft: letterLeft(first),
+                wrapLeft: letterLeft(wrap),
+                wrapText: fold(wrap?.textContent ?? ""),
+            };
+        });
+        expect(edges.wrapText.length).toBeGreaterThan(0);
+        expect(Math.abs(edges.wrapLeft - edges.textLeft)).toBeLessThan(2);
+    });
 });

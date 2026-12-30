@@ -4,6 +4,7 @@ import {
     paintYamlFrontMatter,
     skillMarkdownLanguageId,
     yamlFrontMatterWrapIndentColumns,
+    yamlFrontMatterWrapIndentColumnsForLines,
 } from "./skillYaml";
 
 const source = `---
@@ -160,5 +161,31 @@ describe("yamlFrontMatterWrapIndentColumns", () => {
         expect(yamlFrontMatterWrapIndentColumns("description: >-", 4)).toBe(0);
         expect(yamlFrontMatterWrapIndentColumns("description:", 4)).toBe(0);
         expect(yamlFrontMatterWrapIndentColumns("# note", 4)).toBe(0);
+    });
+
+    it("does not treat a colon in block scalar text as a key", () => {
+        expect(
+            yamlFrontMatterWrapIndentColumnsForLines(
+                [
+                    "---",
+                    "description: |",
+                    "  Search tool for modern web development best practices.",
+                    "  Trigger immediately for: modals, tables, and forms.",
+                    "  DO NOT trigger for: backend scripts.",
+                    "license: MIT",
+                    "---",
+                ],
+                4,
+            ),
+        ).toEqual([0, 0, 0, 0, 0, 9, 0]);
+    });
+
+    it("still indents a nested key after a block scalar", () => {
+        expect(
+            yamlFrontMatterWrapIndentColumnsForLines(
+                ["metadata:", "  author: a long nested value", "name: markdown-lint"],
+                4,
+            ),
+        ).toEqual([0, 10, 6]);
     });
 });

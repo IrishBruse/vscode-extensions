@@ -12,6 +12,7 @@ export {
     paintYamlFrontMatter,
     skillMarkdownLanguageId,
     yamlFrontMatterWrapIndentColumns,
+    yamlFrontMatterWrapIndentColumnsForLines,
     type YamlPaint,
 } from "./skillYaml";
 export {

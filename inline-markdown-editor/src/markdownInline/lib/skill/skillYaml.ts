@@ -45,6 +45,34 @@ export function yamlFrontMatterWrapIndentColumns(line: string, tabSize: number):
     return lineDisplayColumns(line, valueStart, tabSize);
 }
 
+/** Wrap indent for each front matter line. Block scalar text is not a key. */
+export function yamlFrontMatterWrapIndentColumnsForLines(
+    lines: readonly string[],
+    tabSize: number,
+): number[] {
+    const indents: number[] = [];
+    let blockIndent = -1;
+    for (const line of lines) {
+        const trimmed = line.trim();
+        const indent = /^ */.exec(line)?.[0].length ?? 0;
+        if (blockIndent >= 0) {
+            if (trimmed.length > 0 && indent <= blockIndent) {
+                blockIndent = -1;
+            } else {
+                indents.push(0);
+                continue;
+            }
+        }
+        indents.push(yamlFrontMatterWrapIndentColumns(line, tabSize));
+        const match = YAML_KEY_LINE.exec(line);
+        const value = match?.[6] ?? "";
+        if (match && /^[>|][+-]?$/.test(value.trim())) {
+            blockIndent = (match[1] ?? "").length;
+        }
+    }
+    return indents;
+}
+
 function paint(paints: YamlPaint[], start: number, end: number, className: string): void {
     if (end > start) {
         paints.push({ start, end, className });
