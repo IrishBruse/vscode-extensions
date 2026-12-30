@@ -8,7 +8,8 @@
     "workspaces": [
         "dev",
         "ib-*",
-        "inline-markdown-editor"
+        "inline-markdown-editor",
+        "grok-build-ui"
     ],
     "scripts": {
         "prepare": "vp config",

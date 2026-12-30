@@ -1,0 +1,76 @@
+.grok-build-ui-shell {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  width: 100%;
+  padding: 0 0 var(--grok-build-ui-space-10);
+}
+
+.agent-trace {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overflow-anchor: none;
+  width: 100%;
+  color: var(--grok-build-ui-text-primary);
+  padding: var(--grok-build-ui-space-12);
+}
+
+.agent-trace * {
+  overflow-anchor: none;
+}
+
+.agent-trace-follow-gap {
+  height: 10%;
+  pointer-events: none;
+}
+
+.transcript-empty {
+  margin: var(--grok-build-ui-space-16) 0 0;
+  color: var(--grok-build-ui-text-secondary);
+  font-size: var(--grok-build-ui-font-size-body);
+}
+
+.user-prompt-bar {
+  flex-shrink: 0;
+  padding: var(--grok-build-ui-space-8) var(--grok-build-ui-space-12);
+  margin-bottom: var(--grok-build-ui-space-16);
+  color: var(--grok-build-ui-text-primary);
+  background-color: var(
+    --vscode-chat-requestBubbleBackground,
+    color-mix(
+      in srgb,
+      var(--vscode-editor-inactiveSelectionBackground) 65%,
+      var(--vscode-editor-background)
+    )
+  );
+  border-radius: var(--grok-build-ui-radius-lg);
+  font-size: var(--grok-build-ui-font-size-body);
+  line-height: var(--grok-build-ui-line-height-body);
+  word-break: break-word;
+}
+
+.agent-response {
+  margin: 0 0 var(--grok-build-ui-space-16);
+}
+
+.grok-build-ui-composer-stack {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  padding: 0 var(--grok-build-ui-space-12);
+}
+
+.composer-status {
+  margin: 0 0 var(--grok-build-ui-space-6);
+  font-size: var(--grok-build-ui-font-size-x-small);
+  line-height: var(--grok-build-ui-line-height-heading);
+  color: var(--grok-build-ui-text-secondary);
+}
+
+.composer-status--error {
+  color: var(--vscode-errorForeground);
+}

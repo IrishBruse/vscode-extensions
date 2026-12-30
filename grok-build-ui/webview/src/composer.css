@@ -1,0 +1,101 @@
+.composer-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--grok-build-ui-space-6);
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.composer-frame {
+  position: relative;
+  flex-shrink: 0;
+  margin-top: auto;
+  border: var(--grok-build-ui-stroke-width) solid
+    var(--vscode-settings-textInputBorder, var(--vscode-input-border, transparent));
+  border-radius: var(--vscode-cornerRadius-large, 8px);
+  background-color: var(--vscode-input-background, var(--grok-build-ui-surface-panel));
+  overflow: visible;
+  cursor: text;
+}
+
+.composer-frame:focus-within {
+  outline: var(--grok-build-ui-stroke-width) solid var(--grok-build-ui-focus-border);
+  outline-offset: 0;
+}
+
+.composer-input-wrap {
+  position: relative;
+  overflow: visible;
+}
+
+.composer-input {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  max-height: 200px;
+  field-sizing: content;
+  min-block-size: 64px;
+  max-block-size: 200px;
+  resize: none;
+  margin: 0;
+  padding: var(--grok-build-ui-space-8) var(--grok-build-ui-space-12);
+  color: var(--vscode-input-foreground, var(--grok-build-ui-text-primary));
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: var(--grok-build-ui-font-size-body);
+  line-height: var(--grok-build-ui-line-height-body);
+  cursor: text;
+  overflow: auto;
+}
+
+.composer-input::placeholder {
+  color: var(--vscode-input-placeholderForeground, var(--grok-build-ui-text-secondary));
+  opacity: 1;
+}
+
+.composer-input:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.composer-input:focus-visible {
+  outline: var(--grok-build-ui-stroke-width) solid var(--grok-build-ui-focus-border);
+  outline-offset: -2px;
+}
+
+.composer-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: var(--grok-build-ui-space-10);
+  padding: var(--grok-build-ui-space-6) var(--grok-build-ui-space-8) var(--grok-build-ui-space-8);
+}
+
+.composer-send {
+  flex-shrink: 0;
+  padding: 4px 8px;
+  color: var(--vscode-button-foreground);
+  background-color: var(--vscode-button-background);
+  border: var(--vscode-strokeThickness, var(--grok-build-ui-stroke-width)) solid
+    var(--vscode-button-border, transparent);
+  border-radius: var(--vscode-cornerRadius-small, 4px);
+  font-family: inherit;
+  font-size: var(--grok-build-ui-font-size-small);
+  font-weight: var(--grok-build-ui-font-weight-medium);
+  line-height: 16px;
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+
+.composer-send:hover:not(:disabled) {
+  background-color: var(--vscode-button-hoverBackground);
+}
+
+.composer-send:active:not(:disabled) {
+  opacity: 0.85;
+}
+
+.composer-send:disabled {
+  opacity: 0.4;
+}

@@ -1,0 +1,166 @@
+.agent-markdown {
+  font-family: var(--grok-build-ui-font-sans);
+  font-size: var(--grok-build-ui-font-size-body);
+  line-height: var(--grok-build-ui-line-height-body);
+  color: var(--grok-build-ui-text-primary);
+}
+
+.agent-markdown p {
+  margin: 0 0 0.65em;
+}
+
+.agent-markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.agent-markdown h1,
+.agent-markdown h2,
+.agent-markdown h3,
+.agent-markdown h4,
+.agent-markdown h5,
+.agent-markdown h6 {
+  margin: 0.85em 0 0.45em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.agent-markdown h1 {
+  font-size: 2em;
+}
+
+.agent-markdown h2 {
+  font-size: 1.5em;
+}
+
+.agent-markdown h3 {
+  font-size: 1.25em;
+}
+
+.agent-markdown ul,
+.agent-markdown ol {
+  margin: 0 0 0.65em;
+  padding-left: 1.35em;
+}
+
+.agent-markdown li {
+  margin: 0.2em 0;
+}
+
+.agent-markdown a {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.agent-markdown a:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  text-decoration: underline;
+}
+
+.agent-markdown code {
+  font-family: var(--grok-build-ui-font-mono);
+  font-size: 1em;
+  line-height: 1.357em;
+  padding: 0.1em 0.35em;
+  border-radius: var(--grok-build-ui-radius-sm);
+  background-color: var(
+    --vscode-textPreformat-background,
+    color-mix(in srgb, var(--vscode-textCodeBlock-background) 85%, transparent)
+  );
+  border: 1px solid
+    var(
+      --vscode-textPreformat-border,
+      color-mix(in srgb, var(--vscode-widget-border) 70%, transparent)
+    );
+  color: var(--vscode-textPreformat-foreground, var(--vscode-editor-foreground));
+}
+
+.agent-markdown pre {
+  margin: 0.5em 0 0.75em;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: var(--grok-build-ui-radius-md);
+  background-color: var(--vscode-textCodeBlock-background, var(--vscode-editor-background));
+  border: 1px solid color-mix(in srgb, var(--vscode-widget-border) 80%, transparent);
+}
+
+.agent-markdown pre code {
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  font-size: 0.95em;
+  line-height: 1.4;
+  color: var(--vscode-editor-foreground);
+}
+
+.agent-markdown blockquote {
+  margin: 0;
+  padding: 0 16px 0 10px;
+  border-left: 5px solid var(--vscode-textBlockQuote-border, #007acc80);
+  border-radius: 2px;
+  background-color: transparent;
+  color: var(--grok-build-ui-text-primary);
+}
+
+.agent-markdown table {
+  margin: 0.65em 0 0.85em;
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--grok-build-ui-font-mono);
+  font-size: var(--grok-build-ui-font-size-small);
+  line-height: 1.45;
+}
+
+.agent-markdown th,
+.agent-markdown td {
+  border: none;
+  padding: 1px 0;
+  text-align: left;
+  vertical-align: top;
+  color: var(--vscode-foreground);
+}
+
+.agent-markdown thead th {
+  padding-bottom: 6px;
+  font-weight: 400;
+  background-color: var(
+    --vscode-keybindingTable-headerBackground,
+    color-mix(in srgb, var(--vscode-foreground) 6%, var(--vscode-editor-background))
+  );
+}
+
+.agent-markdown tbody tr:nth-child(even) {
+  background-color: var(
+    --vscode-tree-tableOddRowsBackground,
+    color-mix(in srgb, var(--vscode-foreground) 4%, transparent)
+  );
+}
+
+.agent-markdown th:first-child,
+.agent-markdown td:first-child {
+  padding-right: 28px;
+  white-space: nowrap;
+}
+
+.agent-markdown th:not(:first-child),
+.agent-markdown td:not(:first-child) {
+  width: 100%;
+}
+
+.agent-markdown th code,
+.agent-markdown td code {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.agent-markdown hr {
+  margin: 0.75em 0;
+  border: none;
+  border-top: 1px solid var(--vscode-widget-border);
+}

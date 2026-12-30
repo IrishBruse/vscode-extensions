@@ -1,0 +1,7 @@
+**
+!CHANGELOG.md
+!README.md
+!icon.png
+!package.json
+!dist/**/!(*.map)
+!media/**/!(*.map)

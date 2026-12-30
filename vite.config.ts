@@ -14,6 +14,7 @@ export default defineConfig({
             "agent-canvas/**",
             "ib-acp-ui/webview/**",
             "ib-acp-ui/playground/**",
+            "grok-build-ui/webview/**",
             "ib-acp-ui/docs/acp/**",
             "ib-acp-ui/docs/cursor-extensions/**",
             "inline-markdown-editor/media/markdownInline/**",
@@ -54,6 +55,10 @@ export default defineConfig({
         overrides: [
             {
                 files: ["ib-acp-ui/webview/**", "ib-acp-ui/playground/**"],
+                plugins: ["react"],
+            },
+            {
+                files: ["grok-build-ui/webview/**"],
                 plugins: ["react"],
             },
             {

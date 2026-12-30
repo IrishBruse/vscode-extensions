@@ -1,0 +1,58 @@
+{
+    "name": "grok-build-ui",
+    "displayName": "Grok Build UI",
+    "version": "0.1.0",
+    "description": "Grok Build chat in VS Code",
+    "categories": [
+        "Other"
+    ],
+    "license": "MIT",
+    "author": "Ethan Conneely",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/IrishBruse/vscode-extensions.git"
+    },
+    "publisher": "irishbruse",
+    "main": "./dist/extension.js",
+    "scripts": {
+        "vscode:prepublish": "npm run package",
+        "build": "npm run build:webview && npm run build:extension",
+        "watch": "vp pack --watch --sourcemap",
+        "package": "npm run build:webview && vp pack --minify",
+        "package:vsix": "vsce package --no-dependencies --skip-license",
+        "test": "vp test run",
+        "verify": "npm run build && npm run test && vp check",
+        "build:webview": "vp build --config webview/vite.config.ts",
+        "build:extension": "vp pack --sourcemap",
+        "watch:webview": "vp build --watch --config webview/vite.config.ts"
+    },
+    "dependencies": {
+        "@agentclientprotocol/sdk": "^1.9.0",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "react-markdown": "^10.1.0",
+        "remark-gfm": "^4.0.1"
+    },
+    "devDependencies": {
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.3.0"
+    },
+    "contributes": {
+        "commands": [
+            {
+                "command": "grok-build-ui.openChat",
+                "title": "Open Grok Build UI",
+                "icon": "$(comment-discussion)",
+                "category": "Grok Build UI"
+            }
+        ]
+    },
+    "activationEvents": [
+        "onCommand:grok-build-ui.openChat"
+    ],
+    "icon": "icon.png",
+    "engines": {
+        "vscode": "^1.140.0"
+    }
+}

@@ -13,6 +13,7 @@ media/mermaidPreview/mermaid.min.js
 media/mermaidPreview/vsCodeTheme.js
 media/mermaidPreview/vsCodeTheme.js.map
 media/acp-ui/
+media/grok-build-ui/
 playground/acp-rpc.ndjson
 playground/mock/
 docs/acp/
