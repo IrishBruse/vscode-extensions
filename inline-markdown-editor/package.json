@@ -1,7 +1,7 @@
 {
     "name": "inline-markdown-editor",
     "displayName": "Inline Markdown Editor",
-    "version": "0.9.0",
+    "version": "0.9.1",
     "description": "Edit Markdown with formatted preview that reveals source where you click.",
     "categories": [
         "Other"
@@ -141,7 +141,7 @@
                 },
                 {
                     "command": "inline-markdown-editor.openMarkdownSource",
-                    "when": "activeCustomEditorId == 'inline-markdown-editor.markdownInline' || inlineMarkdownEditor.active",
+                    "when": "resourceLangId == markdown && (activeCustomEditorId == 'inline-markdown-editor.markdownInline' || inlineMarkdownEditor.active)",
                     "group": "navigation"
                 }
             ]

@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { TabInputCustom, TabInputText, TabInputTextDiff, Uri, window } from "vscode";
-import { hasStandaloneMarkdownTab, markdownDiffPeer, urisFromTabInput } from "./markdownDiffPeer";
+import {
+    hasStandaloneMarkdownTab,
+    isStandaloneMarkdownTabInput,
+    markdownDiffPeer,
+    urisFromTabInput,
+} from "./markdownDiffPeer";
 
 const INLINE_MARKDOWN_VIEW_TYPE = "inline-markdown-editor.markdownInline";
 
 const mutableWindow = window as unknown as {
-    tabGroups: { all: { tabs: { input: unknown }[] }[] };
+    tabGroups: { all: { viewColumn?: number; tabs: { input: unknown }[] }[] };
 };
 
 describe("markdownDiffPeer", () => {
@@ -83,6 +88,45 @@ describe("markdownDiffPeer", () => {
 
         expect(hasStandaloneMarkdownTab(uri)).toBe(true);
         expect(hasStandaloneMarkdownTab(Uri.file("/proj/other.md"))).toBe(true);
+    });
+
+    it("does not pair a standalone inline tab with a diff in another group", () => {
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const modified = Uri.file("/proj/readme.md");
+        mutableWindow.tabGroups.all = [
+            {
+                viewColumn: 1,
+                tabs: [{ input: new TabInputCustom(modified, INLINE_MARKDOWN_VIEW_TYPE) }],
+            },
+            {
+                viewColumn: 2,
+                tabs: [{ input: { original, modified } }],
+            },
+        ];
+
+        expect(markdownDiffPeer(modified, 1)).toBeUndefined();
+        expect(markdownDiffPeer(modified, 2)).toEqual({ role: "modified", other: original });
+    });
+
+    it("does not pair a standalone inline tab with a diff tab in the same group", () => {
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const modified = Uri.file("/proj/readme.md");
+        mutableWindow.tabGroups.all = [
+            {
+                tabs: [
+                    { input: new TabInputCustom(modified, INLINE_MARKDOWN_VIEW_TYPE) },
+                    { input: { original, modified } },
+                ],
+            },
+        ];
+
+        expect(markdownDiffPeer(modified)).toEqual({ role: "modified", other: original });
+        expect(
+            isStandaloneMarkdownTabInput(
+                new TabInputCustom(modified, INLINE_MARKDOWN_VIEW_TYPE),
+                modified,
+            ),
+        ).toBe(true);
     });
 
     it("lists uris from text diffs and multi-diff tabs", () => {

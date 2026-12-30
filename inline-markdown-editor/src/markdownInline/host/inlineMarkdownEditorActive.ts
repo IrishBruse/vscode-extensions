@@ -18,10 +18,14 @@ export function isInlineMarkdownEditorActive(): boolean {
     if (isInlineMarkdownEditorTabInput(input)) {
         return true;
     }
-    for (const uri of urisFromTabInput(input)) {
+    const tabUris = urisFromTabInput(input);
+    for (const uri of tabUris) {
         if (isOpenInlineMarkdownUri(uri)) {
             return true;
         }
+    }
+    if (input !== undefined && tabUris.length > 0) {
+        return false;
     }
     const focused = getFocusedInlineMarkdownUri();
     return focused !== undefined && isOpenInlineMarkdownUri(focused);

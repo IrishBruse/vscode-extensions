@@ -123,6 +123,19 @@ function allEditorTabs(): Tab[] {
     return window.tabGroups.all.flatMap((group) => [...group.tabs]);
 }
 
+function tabGroupsForView(viewColumn: number | undefined): typeof window.tabGroups.all {
+    const all = window.tabGroups.all;
+    if (viewColumn === undefined) {
+        return all;
+    }
+    const matched = all.filter((group) => group.viewColumn === viewColumn);
+    return matched.length > 0 ? matched : all;
+}
+
+function tabsForView(viewColumn: number | undefined): Tab[] {
+    return tabGroupsForView(viewColumn).flatMap((group) => [...group.tabs]);
+}
+
 function pairFromInlineCustomEditors(tabs: readonly Tab[]): DiffPair | undefined {
     let gitUri: Uri | undefined;
     let fileUri: Uri | undefined;
@@ -252,6 +265,47 @@ export function urisFromTabInput(input: unknown): Uri[] {
     return uris;
 }
 
+function tabShowsUriAsDiff(input: unknown, uri: Uri): boolean {
+    const pairs: DiffPair[] = [];
+    const textDiff = asTextDiffTabInput(input);
+    if (textDiff) {
+        pairs.push(textDiff);
+    }
+    collectPairs(input, pairs);
+    return pairs.some((pair) => roleInPair(uri, pair) !== undefined);
+}
+
+/**
+ * A normal file tab for this URI.
+ * Diff sides are not standalone: a text-diff tab is not a file tab, and a
+ * git/file custom-editor pair in the same group is a side-by-side diff.
+ */
+export function hasIndependentStandaloneMarkdownTab(uri: Uri, viewColumn?: number): boolean {
+    for (const group of tabGroupsForView(viewColumn)) {
+        const inlinePair = pairFromInlineCustomEditors(group.tabs);
+        for (const tab of group.tabs) {
+            const input = tab.input;
+            const text = asTextTabInput(input);
+            if (text && sameMarkdownResource(text.uri, uri)) {
+                return true;
+            }
+            const custom = asCustomTabInput(input);
+            if (
+                !custom ||
+                custom.viewType !== INLINE_MARKDOWN_VIEW_TYPE ||
+                !sameMarkdownResource(custom.uri, uri)
+            ) {
+                continue;
+            }
+            if (inlinePair && roleInPair(uri, inlinePair)) {
+                continue;
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 export function hasStandaloneMarkdownTab(uri: Uri): boolean {
     let sawUri = false;
     const globalInlinePair = pairFromInlineCustomEditors(allEditorTabs());
@@ -280,11 +334,47 @@ export function hasStandaloneMarkdownTab(uri: Uri): boolean {
     return !sawUri;
 }
 
-export function markdownDiffPeer(uri: Uri): MarkdownDiffPeer | undefined {
+export function activeTabInputForView(viewColumn?: number): unknown {
+    if (viewColumn !== undefined) {
+        const group = window.tabGroups.all.find((entry) => entry.viewColumn === viewColumn);
+        if (group?.activeTab) {
+            return group.activeTab.input;
+        }
+    }
+    return window.tabGroups.activeTabGroup.activeTab?.input;
+}
+
+export function isStandaloneMarkdownTabInput(
+    input: unknown,
+    uri: Uri,
+    viewColumn?: number,
+): boolean {
+    const text = asTextTabInput(input);
+    if (text && sameMarkdownResource(text.uri, uri)) {
+        return true;
+    }
+    const custom = asCustomTabInput(input);
+    if (
+        !custom ||
+        custom.viewType !== INLINE_MARKDOWN_VIEW_TYPE ||
+        !sameMarkdownResource(custom.uri, uri)
+    ) {
+        return false;
+    }
+    const pair = pairFromInlineCustomEditors(tabsForView(viewColumn));
+    return !(pair && roleInPair(uri, pair));
+}
+
+export function isMarkdownDiffTabInput(input: unknown, uri: Uri): boolean {
+    return tabShowsUriAsDiff(input, uri);
+}
+
+export function markdownDiffPeer(uri: Uri, viewColumn?: number): MarkdownDiffPeer | undefined {
     if (hasExplicitTextEditorTab(uri)) {
         return undefined;
     }
-    for (const group of window.tabGroups.all) {
+    const groups = tabGroupsForView(viewColumn);
+    for (const group of groups) {
         for (const pair of pairsInTabGroup(group.tabs)) {
             const role = roleInPair(uri, pair);
             if (role) {
@@ -292,11 +382,21 @@ export function markdownDiffPeer(uri: Uri): MarkdownDiffPeer | undefined {
             }
         }
     }
-    const globalCustom = pairFromInlineCustomEditors(allEditorTabs());
-    if (globalCustom) {
-        const role = roleInPair(uri, globalCustom);
+    const viewTabs = tabsForView(viewColumn);
+    const viewCustom = pairFromInlineCustomEditors(viewTabs);
+    if (viewCustom) {
+        const role = roleInPair(uri, viewCustom);
         if (role) {
             return role;
+        }
+    }
+    const matchedView =
+        viewColumn !== undefined &&
+        window.tabGroups.all.some((group) => group.viewColumn === viewColumn);
+    if (matchedView && viewTabs.length > 0) {
+        const viewHasDiff = viewTabs.some((tab) => tabShowsUriAsDiff(tab.input, uri));
+        if (!viewHasDiff && !viewCustom) {
+            return undefined;
         }
     }
     const openInline = peerFromOpenInlineEditors(uri);

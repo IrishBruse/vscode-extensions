@@ -31,8 +31,12 @@ import {
     type DiffPaint,
 } from "../lib/diff/lineChanges";
 import {
+    activeTabInputForView,
     hasExplicitTextEditorTab,
+    hasIndependentStandaloneMarkdownTab,
     hasStandaloneMarkdownTab,
+    isMarkdownDiffTabInput,
+    isStandaloneMarkdownTabInput,
     markdownDiffPeer,
     markdownDiffTabSnapshot,
     sameMarkdownResource,
@@ -46,6 +50,7 @@ import {
 import { lineForHeadingFragment } from "../lib/markdown/link/fragment";
 import { syncInlineMarkdownEditorActiveContext } from "./inlineMarkdownEditorActive";
 import {
+    getFocusedInlineMarkdownUri,
     noteFocusedInlineMarkdownDocument,
     noteOpenInlineMarkdownDocument,
     onOpenInlineMarkdownDocumentsChange,
@@ -363,7 +368,29 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
             return;
         }
         const blockDiffPeer = hasExplicitTextEditorTab(document.uri);
-        const peer = blockDiffPeer ? undefined : markdownDiffPeer(document.uri);
+        const viewColumn = webviewPanel.viewColumn;
+        const paintsDiff = (): boolean => {
+            if (blockDiffPeer) {
+                return false;
+            }
+            const activeInput = activeTabInputForView(viewColumn);
+            if (webviewPanel.active && activeInput !== undefined) {
+                if (isStandaloneMarkdownTabInput(activeInput, document.uri, viewColumn)) {
+                    return false;
+                }
+                if (isMarkdownDiffTabInput(activeInput, document.uri)) {
+                    return markdownDiffPeer(document.uri, viewColumn) !== undefined;
+                }
+            }
+            if (
+                hasIndependentStandaloneMarkdownTab(document.uri, viewColumn) &&
+                (!webviewPanel.active || activeInput === undefined)
+            ) {
+                return false;
+            }
+            return markdownDiffPeer(document.uri, viewColumn) !== undefined;
+        };
+        const peer = paintsDiff() ? markdownDiffPeer(document.uri, viewColumn) : undefined;
         const standalone = hasStandaloneMarkdownTab(document.uri);
         logDiff("host.resolve-editor", {
             uri: document.uri.toString(),
@@ -374,14 +401,15 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
             tabs: markdownDiffTabSnapshot(),
         });
         this.openEditor(document, webviewPanel, {
-            readOnly:
-                (peer ?? markdownDiffPeer(document.uri))?.role === "original" ||
-                !isDirectMarkdownEditUri(document.uri),
+            readOnly: peer?.role === "original" || !isDirectMarkdownEditUri(document.uri),
             scrollSync: false,
             diff: blockDiffPeer
                 ? undefined
                 : () => {
-                      const activePeer = markdownDiffPeer(document.uri);
+                      if (!paintsDiff()) {
+                          return undefined;
+                      }
+                      const activePeer = markdownDiffPeer(document.uri, viewColumn);
                       return activePeer ? diffPaintFor(document, activePeer) : undefined;
                   },
         });
@@ -573,11 +601,17 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
             ...(webviewPanel.onDidChangeViewState
                 ? [
                       webviewPanel.onDidChangeViewState(() => {
-                          if (!webviewPanel.active) {
-                              return;
+                          if (webviewPanel.active) {
+                              noteFocusedInlineMarkdownDocument(document.uri);
+                          } else if (
+                              getFocusedInlineMarkdownUri()?.toString() === document.uri.toString()
+                          ) {
+                              noteFocusedInlineMarkdownDocument(undefined);
                           }
-                          noteFocusedInlineMarkdownDocument(document.uri);
                           syncInlineMarkdownEditorActiveContext();
+                          if (webviewReady && options.diff) {
+                              publishDiffPaint("view-state");
+                          }
                       }),
                   ]
                 : []),
@@ -711,7 +745,9 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
             }),
             workspace.onDidChangeTextDocument((event) => {
                 const own = sameMarkdownResource(event.document.uri, document.uri);
-                const peerUri = options.alsoWatch ?? markdownDiffPeer(document.uri)?.other;
+                const peerUri =
+                    options.alsoWatch ??
+                    markdownDiffPeer(document.uri, webviewPanel.viewColumn)?.other;
                 const peer = peerUri ? sameMarkdownResource(event.document.uri, peerUri) : false;
                 if ((!own && !peer) || !webviewReady) {
                     return;
@@ -744,7 +780,9 @@ export class MarkdownInlineProvider implements CustomTextEditorProvider {
                 publishDiffPaint("tabs-changed");
             }),
             workspace.onDidOpenTextDocument((opened) => {
-                const peerUri = options.alsoWatch ?? markdownDiffPeer(document.uri)?.other;
+                const peerUri =
+                    options.alsoWatch ??
+                    markdownDiffPeer(document.uri, webviewPanel.viewColumn)?.other;
                 if (
                     !peerUri ||
                     !options.diff ||

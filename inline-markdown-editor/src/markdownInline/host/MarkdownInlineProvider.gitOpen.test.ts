@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
     commands,
+    TabInputCustom,
     TabInputText,
     Uri,
     window,
@@ -9,11 +10,12 @@ import {
     type TextDocument,
     type WebviewPanel,
 } from "vscode";
-import { MarkdownInlineProvider } from "./MarkdownInlineProvider";
+import { MARKDOWN_INLINE_VIEW_TYPE, MarkdownInlineProvider } from "./MarkdownInlineProvider";
 
 const mutableWindow = window as unknown as {
     tabGroups: {
-        all: { tabs: { input: unknown }[] }[];
+        all: { viewColumn?: number; activeTab?: { input: unknown }; tabs: { input: unknown }[] }[];
+        activeTabGroup: { activeTab?: { input: unknown } };
         onDidChangeTabs: ReturnType<typeof vi.fn>;
     };
 };
@@ -63,11 +65,15 @@ function expectNoNavigationCommands(): void {
     expect(calls).toEqual([]);
 }
 
-function panel(): { html: string[]; dispose: ReturnType<typeof vi.fn>; view: WebviewPanel } {
+function panel(viewColumn = 1): {
+    html: string[];
+    dispose: ReturnType<typeof vi.fn>;
+    view: WebviewPanel;
+} {
     const html: string[] = [];
     const dispose = vi.fn();
     const view = {
-        viewColumn: 1,
+        viewColumn,
         active: true,
         dispose,
         onDidDispose: vi.fn(() => ({ dispose: vi.fn() })),
@@ -88,6 +94,7 @@ function panel(): { html: string[]; dispose: ReturnType<typeof vi.fn>; view: Web
 describe("MarkdownInlineProvider git open", () => {
     beforeEach(() => {
         mutableWindow.tabGroups.all = [];
+        mutableWindow.tabGroups.activeTabGroup = { activeTab: undefined };
         mutableWorkspace.textDocuments = [];
         vi.mocked(commands.executeCommand).mockClear();
     });
@@ -162,6 +169,145 @@ describe("MarkdownInlineProvider git open", () => {
         expect(boot.content).toContain("head");
         expect(boot.diff).toBeUndefined();
         expect(opened.dispose).not.toHaveBeenCalled();
+        expectNoNavigationCommands();
+    });
+
+    it("leaves a standalone inline editor unmarked when a diff tab is also open", async () => {
+        const modified = Uri.file("/proj/readme.md");
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        mutableWorkspace.textDocuments = [
+            { uri: modified, getText: () => "work\n" },
+            { uri: original, getText: () => "head\n" },
+        ];
+        mutableWindow.tabGroups.all = [
+            {
+                viewColumn: 1,
+                tabs: [{ input: new TabInputCustom(modified, MARKDOWN_INLINE_VIEW_TYPE) }],
+            },
+            {
+                viewColumn: 2,
+                tabs: [{ input: { original, modified } }],
+            },
+        ];
+        const opened = panel();
+
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(
+            textDocument(modified, "work\n"),
+            opened.view,
+            {
+                isCancellationRequested: false,
+                onCancellationRequested: vi.fn(),
+            },
+        );
+
+        const boot = bootFrom(opened.html[0] ?? "");
+        expect(boot.readonly).toBe(false);
+        expect(boot.diff).toBeUndefined();
+        expectNoNavigationCommands();
+    });
+
+    it("still paints the diff tab when the same file is open as a standalone editor", async () => {
+        const modified = Uri.file("/proj/readme.md");
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        mutableWorkspace.textDocuments = [
+            { uri: modified, getText: () => "work\n" },
+            { uri: original, getText: () => "head\n" },
+        ];
+        mutableWindow.tabGroups.all = [
+            {
+                viewColumn: 1,
+                tabs: [{ input: new TabInputCustom(modified, MARKDOWN_INLINE_VIEW_TYPE) }],
+            },
+            {
+                viewColumn: 2,
+                tabs: [{ input: { original, modified } }],
+            },
+        ];
+        const opened = panel(2);
+
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(
+            textDocument(modified, "work\n"),
+            opened.view,
+            {
+                isCancellationRequested: false,
+                onCancellationRequested: vi.fn(),
+            },
+        );
+
+        const boot = bootFrom(opened.html[0] ?? "");
+        expect(boot.diff?.kind).toBe("added");
+        expectNoNavigationCommands();
+    });
+
+    it("leaves a standalone inline editor unmarked when a diff tab shares the group", async () => {
+        const modified = Uri.file("/proj/readme.md");
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const standalone = { input: new TabInputCustom(modified, MARKDOWN_INLINE_VIEW_TYPE) };
+        mutableWorkspace.textDocuments = [
+            { uri: modified, getText: () => "work\n" },
+            { uri: original, getText: () => "head\n" },
+        ];
+        mutableWindow.tabGroups.all = [
+            {
+                viewColumn: 1,
+                activeTab: standalone,
+                tabs: [standalone, { input: { original, modified } }],
+            },
+        ];
+        mutableWindow.tabGroups.activeTabGroup = { activeTab: standalone };
+        const opened = panel();
+
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(
+            textDocument(modified, "work\n"),
+            opened.view,
+            {
+                isCancellationRequested: false,
+                onCancellationRequested: vi.fn(),
+            },
+        );
+
+        const boot = bootFrom(opened.html[0] ?? "");
+        expect(boot.diff).toBeUndefined();
+        expectNoNavigationCommands();
+    });
+
+    it("paints a diff tab that shares a group with a standalone inline editor", async () => {
+        const modified = Uri.file("/proj/readme.md");
+        const original = Uri.from({ scheme: "git", path: "/proj/readme.md" });
+        const diffTab = { input: { original, modified } };
+        mutableWorkspace.textDocuments = [
+            { uri: modified, getText: () => "work\n" },
+            { uri: original, getText: () => "head\n" },
+        ];
+        mutableWindow.tabGroups.all = [
+            {
+                viewColumn: 1,
+                activeTab: diffTab,
+                tabs: [{ input: new TabInputCustom(modified, MARKDOWN_INLINE_VIEW_TYPE) }, diffTab],
+            },
+        ];
+        mutableWindow.tabGroups.activeTabGroup = { activeTab: diffTab };
+        const opened = panel();
+
+        await new MarkdownInlineProvider({
+            extensionUri: Uri.file("/ext"),
+        } as ExtensionContext).resolveCustomTextEditor(
+            textDocument(modified, "work\n"),
+            opened.view,
+            {
+                isCancellationRequested: false,
+                onCancellationRequested: vi.fn(),
+            },
+        );
+
+        const boot = bootFrom(opened.html[0] ?? "");
+        expect(boot.diff?.kind).toBe("added");
         expectNoNavigationCommands();
     });
 

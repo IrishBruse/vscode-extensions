@@ -7,6 +7,7 @@ import {
     syncInlineMarkdownEditorActiveContext,
 } from "./inlineMarkdownEditorActive";
 import {
+    noteFocusedInlineMarkdownDocument,
     noteOpenInlineMarkdownDocument,
     resetOpenInlineMarkdownDocuments,
 } from "./openInlineMarkdownDocuments";
@@ -86,6 +87,23 @@ describe("inlineMarkdownEditorActive", () => {
                 "setContext",
                 INLINE_MARKDOWN_EDITOR_ACTIVE_CONTEXT,
                 true,
+            );
+            open.dispose();
+        });
+
+        it("sets the context false when a non-markdown tab is active", () => {
+            const markdown = Uri.file("/proj/readme.md");
+            markdown.toString = () => "file:///proj/readme.md";
+            const other = Uri.file("/proj/app.ts");
+            other.toString = () => "file:///proj/app.ts";
+            const open = noteOpenInlineMarkdownDocument(markdown);
+            noteFocusedInlineMarkdownDocument(markdown);
+            setActiveTab({ input: new TabInputText(other) });
+            syncInlineMarkdownEditorActiveContext();
+            expect(commands.executeCommand).toHaveBeenCalledWith(
+                "setContext",
+                INLINE_MARKDOWN_EDITOR_ACTIVE_CONTEXT,
+                false,
             );
             open.dispose();
         });

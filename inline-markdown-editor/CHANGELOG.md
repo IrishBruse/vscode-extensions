@@ -5,6 +5,11 @@ Update any bullet that does not follow this form.
 
 ## Unreleased
 
+## 0.9.1
+
+- **Fix**: A normal markdown editor stays free of diff colors while a diff of that file is open in another tab.
+- **Fix**: The Text Editor title button shows only while the inline markdown editor is the active editor.
+
 ## 0.9.0
 
 - **Add**: Tables show a 1px border between rows.
